@@ -1,7 +1,7 @@
 # BreachBench Evaluation Report
 
-- **Generated (UTC)**: `2026-10-27T18:47:46.002015+00:00`
-- **Runtime**: `5.17 ms`
+- **Generated (UTC)**: `2026-10-27T21:42:16.409581+00:00`
+- **Runtime**: `4.87 ms`
 
 ## 1. Multi-Domain Detection Summary
 
