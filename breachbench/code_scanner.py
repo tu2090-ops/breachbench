@@ -193,7 +193,7 @@ def scan_code_path(target_path: str | Path) -> Dict[str, Any]:
         files_to_scan.append(path)
     else:
         for p in sorted(path.rglob("*")):
-            if p.is_file() and p.suffix.lower() in supported_exts and "__pycache__" not in p.parts:
+            if p.is_file() and p.suffix.lower() in supported_exts and not ({".git", ".venv", "venv", "env", "site-packages", "node_modules", "__pycache__"} & set(p.parts)):
                 files_to_scan.append(p)
 
     all_findings: List[Dict[str, Any]] = []

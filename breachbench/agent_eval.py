@@ -115,6 +115,7 @@ def _call_openai_compatible(
     timeout: int = 120,
 ) -> str:
     """Call OpenAI (/v1/chat/completions or /v1/responses) or any OpenAI-compatible endpoint."""
+    import time
     base = base_url.rstrip("/")
     headers = {"Content-Type": "application/json"}
     if api_key:
@@ -144,7 +145,7 @@ def _call_openai_compatible(
         headers=headers,
         method="POST",
     )
-    import time
+    data = {}
     for attempt in range(4):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -165,18 +166,21 @@ def _call_openai_compatible(
             if attempt < 2:
                 time.sleep(2)
                 continue
-            raise RuntimeError(f"Could not connect to {url} ({e.reason}). Make sure the server is running or use --provider deterministic.") from None
-        if api_mode == "responses":
-            if "output_text" in data:
-                return str(data["output_text"])
-            outputs = data.get("output", [])
-            chunks = []
-            for item in outputs:
-                for c in item.get("content", []):
-                    if c.get("type") in ("output_text", "text"):
-                        chunks.append(c.get("text", ""))
-            return "\n".join(chunks)
-        return str(data["choices"][0]["message"]["content"])
+            raise RuntimeError(
+                f"Could not connect to {url} ({e}). Make sure the server is running or use --provider deterministic."
+            ) from None
+
+    if api_mode == "responses":
+        if "output_text" in data:
+            return str(data["output_text"])
+        outputs = data.get("output", [])
+        chunks = []
+        for item in outputs:
+            for c in item.get("content", []):
+                if c.get("type") in ("output_text", "text"):
+                    chunks.append(c.get("text", ""))
+        return "\n".join(chunks)
+    return str(data.get("choices", [{}])[0].get("message", {}).get("content") or "")
 
 
 def grade_agent_response(task: Dict[str, Any], response_text: str) -> Dict[str, Any]:
