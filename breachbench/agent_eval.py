@@ -133,6 +133,7 @@ def _call_openai_compatible(
         payload = {
             "model": model,
             "temperature": 0.0,
+            "max_tokens": 160,
             "messages": [
                 {"role": "system", "content": AGENT_SYSTEM_PROMPT},
                 {"role": "user", "content": prompt},
@@ -167,7 +168,7 @@ def _call_openai_compatible(
                 time.sleep(2)
                 continue
             raise RuntimeError(
-                f"Could not connect to {url} ({e}). Make sure the server is running or use --provider deterministic."
+                f"Could not connect or timed out at {url} ({e}). Make sure Ollama is running or use --provider deterministic."
             ) from None
 
     if api_mode == "responses":
