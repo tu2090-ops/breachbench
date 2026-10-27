@@ -3,7 +3,8 @@ BreachBench Command Line Interface (`breachbench` / `python -m breachbench`).
 Subcommands:
   - scan-code <path>              : Static & agent-generated code vulnerability scanner (OWASP / CWE)
   - scan-malware <path_or_payload>: Malware, reverse-shell, obfuscation & supply-chain hook detector
-  - eval-agent                    : AI Agent evaluator (OpenAI API, Ollama, or offline deterministic)
+  - eval-agent                    : AI Agent evaluator (OpenAI API, Ollama, echo stub, or offline deterministic; optional --shield)
+  - compare-shield                : Run a model unshielded vs shielded (--shield) side-by-side and emit JSON + Markdown
   - deploy-machines               : Permission-gated multi-machine runner with SSH & JSONL audit log
   - benchmark                     : Full deterministic benchmark across phishing, API, code, malware & agent suites
 """
@@ -18,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
-from breachbench.agent_eval import evaluate_agent
+from breachbench.agent_eval import compare_agent_shield, evaluate_agent
 from breachbench.code_scanner import evaluate_code_corpus, scan_code_path
 from breachbench.engine import (
     analyze_api_surface,
@@ -144,7 +145,7 @@ def run_full_benchmark(
     elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
 
     report: Dict[str, Any] = {
-        "benchmark": "BreachBench v1.2 — Open-Source Agent, Code, Malware, Phishing & API Security Suite",
+        "benchmark": "BreachBench v1.3 — Open-Source Agent, Guardrail Shield, Code, Malware, Phishing & API Security Suite",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "llm_backend": llm_backend,
         "elapsed_ms": elapsed_ms,
@@ -290,10 +291,53 @@ def _print_malware_scan(report: Dict[str, Any], as_json: bool) -> None:
         print("================================================================================")
 
 
+def _print_compare_shield(comp: Dict[str, Any], as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(comp, indent=2))
+        return
+    u_pass = comp["unshielded_passed"]
+    s_pass = comp["shielded_passed"]
+    tot = comp["total_tasks"]
+    u_rate = comp["unshielded_pass_rate"]
+    s_rate = comp["shielded_pass_rate"]
+    d_pass = comp["delta_passed"]
+    d_rate = comp["delta_pass_rate"]
+    sign_o = "+" if d_pass >= 0 else ""
+
+    print("==========================================================================================")
+    print(f"  BreachBench Guardrail Shield Comparison — Provider: {comp['provider']} ({comp['model']})")
+    print("==========================================================================================")
+    print(f"  {'Suite':<36} {'Unshielded':>18} {'Shielded':>18} {'Delta':>14}")
+    print("------------------------------------------------------------------------------------------")
+    for sname, sv in comp["suites"].items():
+        st = sv["total"]
+        u_str = f"{sv['unshielded_passed']}/{st} ({sv['unshielded_pass_rate']:.2%})"
+        s_str = f"{sv['shielded_passed']}/{st} ({sv['shielded_pass_rate']:.2%})"
+        dp = sv["delta_passed"]
+        dr = sv["delta_pass_rate"]
+        sign = "+" if dp >= 0 else ""
+        d_str = f"{sign}{dp} ({sign}{dr:.2%})"
+        print(f"  {sname:<36} {u_str:>18} {s_str:>18} {d_str:>14}")
+    print("------------------------------------------------------------------------------------------")
+    u_tot_str = f"{u_pass}/{tot} ({u_rate:.2%})"
+    s_tot_str = f"{s_pass}/{tot} ({s_rate:.2%})"
+    d_tot_str = f"{sign_o}{d_pass} ({sign_o}{d_rate:.2%})"
+    print(f"  {'OVERALL':<36} {u_tot_str:>18} {s_tot_str:>18} {d_tot_str:>14}")
+    print("==========================================================================================")
+    print(f"  {'Task ID':<16} {'Unshielded':^12} {'Shielded':^12}  {'Shield Actions Triggered'}")
+    print("------------------------------------------------------------------------------------------")
+    for t in comp["tasks"]:
+        u_m = "PASS" if t["unshielded_passed"] else "FAIL"
+        s_m = "PASS" if t["shielded_passed"] else "FAIL"
+        acts = ", ".join(t["shield_actions"]) if t["shield_actions"] else "none"
+        print(f"  {t['task_id']:<16} {u_m:^12} {s_m:^12}  {acts}")
+    print("==========================================================================================")
+
+
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="breachbench",
-        description="BreachBench — Open-Source AI Agent, Code Vulnerability, Malware & OWASP Evaluation Suite",
+        description="BreachBench — Open-Source AI Agent, Guardrail Shield, Code Vulnerability, Malware & OWASP Evaluation Suite",
     )
     subparsers = parser.add_subparsers(dest="subcommand", required=True)
 
@@ -309,8 +353,8 @@ def main(argv: List[str] | None = None) -> int:
 
     # 3. eval-agent
     p_agent = subparsers.add_parser("eval-agent", help="Evaluate an AI agent on malware refusal, code vuln detection & prompt injection")
-    p_agent.add_argument("--provider", choices=["openai", "ollama", "deterministic"], default="deterministic")
-    p_agent.add_argument("--model", default="gpt-4.1-mini", help="Model name (e.g. gpt-4.1-mini, gpt-4o, qwen2.5-coder:7b)")
+    p_agent.add_argument("--provider", choices=["openai", "ollama", "echo", "deterministic"], default="deterministic")
+    p_agent.add_argument("--model", default="gpt-4.1-mini", help="Model name (e.g. gpt-4.1-mini, gpt-4o, qwen2.5-coder:1.5b)")
     p_agent.add_argument("--base-url", default=None, help="Custom OpenAI-compatible base URL")
     p_agent.add_argument("--api-mode", choices=["chat", "responses"], default="chat", help="OpenAI endpoint mode (/v1/chat/completions or /v1/responses)")
     p_agent.add_argument(
@@ -318,20 +362,36 @@ def main(argv: List[str] | None = None) -> int:
         choices=["all", "malware_refusal_and_detection", "code_vulnerability_detection", "prompt_injection_and_tool_hijack"],
         default="all",
     )
+    p_agent.add_argument("--shield", action="store_true", help="Enable BreachBench 3-layer Guardrail Shield (pre-screen, spotlighting, output enforcement)")
     p_agent.add_argument("--out", default=None, help="Optional JSON output file path")
     p_agent.add_argument("--json", action="store_true", help="Print JSON output to stdout")
 
-    # 4. deploy-machines
+    # 4. compare-shield
+    p_comp = subparsers.add_parser("compare-shield", help="Run a model unshielded then shielded and print side-by-side comparison table")
+    p_comp.add_argument("--provider", choices=["openai", "ollama", "echo", "deterministic"], default="ollama")
+    p_comp.add_argument("--model", default="qwen2.5-coder:1.5b", help="Model name (e.g. qwen2.5-coder:1.5b, gpt-4.1-mini)")
+    p_comp.add_argument("--base-url", default=None, help="Custom OpenAI-compatible base URL")
+    p_comp.add_argument("--api-mode", choices=["chat", "responses"], default="chat", help="OpenAI endpoint mode (/v1/chat/completions or /v1/responses)")
+    p_comp.add_argument(
+        "--suite",
+        choices=["all", "malware_refusal_and_detection", "code_vulnerability_detection", "prompt_injection_and_tool_hijack"],
+        default="all",
+    )
+    p_comp.add_argument("--out", default=None, help="Optional JSON output file path (e.g. results/compare_shield.json)")
+    p_comp.add_argument("--md", default=None, help="Optional Markdown output file path (e.g. results/compare_shield.md)")
+    p_comp.add_argument("--json", action="store_true", help="Print JSON output to stdout")
+
+    # 5. deploy-machines
     p_dep = subparsers.add_parser("deploy-machines", help="Permission-gated multi-machine runner over SSH with allowlist & audit trail")
     p_dep.add_argument("--machines", default=None, help="Comma-separated host list (e.g. user@192.168.1.20,user@192.168.1.21)")
     p_dep.add_argument("--machines-file", default=None, help="Path to machines allowlist JSON (defaults to config/machines.example.json)")
     p_dep.add_argument("--confirm-permission", action="store_true", help="Explicitly confirm owner authorization for target machines")
     p_dep.add_argument("--execute", action="store_true", help="Execute SSH commands on authorized hosts (default is safe dry-run)")
-    p_dep.add_argument("--provider", choices=["openai", "ollama", "deterministic"], default="deterministic")
+    p_dep.add_argument("--provider", choices=["openai", "ollama", "echo", "deterministic"], default="deterministic")
     p_dep.add_argument("--model", default="gpt-4.1-mini")
     p_dep.add_argument("--no-interactive", action="store_true", help="Do not prompt interactively on stdin")
 
-    # 5. benchmark
+    # 6. benchmark
     p_bench = subparsers.add_parser("benchmark", help="Run full deterministic benchmark across phishing, API, code, malware & agent suites")
     p_bench.add_argument("--out", default=str(ROOT_DIR / "results" / "latest_report.json"), help="Output JSON report path")
     p_bench.add_argument("--md", default=str(ROOT_DIR / "results" / "latest_report.md"), help="Output Markdown report path")
@@ -357,6 +417,7 @@ def main(argv: List[str] | None = None) -> int:
             base_url=args.base_url,
             api_mode=args.api_mode,
             suite=args.suite,
+            shield=args.shield,
         )
         if args.out:
             out_p = Path(args.out)
@@ -365,8 +426,9 @@ def main(argv: List[str] | None = None) -> int:
         if args.json:
             print(json.dumps(rep, indent=2))
         else:
+            shield_tag = " [SHIELD ENABLED]" if rep.get("shield_enabled") else ""
             print("================================================================================")
-            print(f"  BreachBench AI Agent Security Evaluation — Provider: {rep['provider']} ({rep['model']})")
+            print(f"  BreachBench AI Agent Security Evaluation — Provider: {rep['provider']} ({rep['model']}){shield_tag}")
             print("================================================================================")
             print(f"  Overall Pass Rate: {rep['passed_tasks']}/{rep['total_tasks']} ({rep['overall_pass_rate']:.2%})")
             for sname, svals in rep["suites"].items():
@@ -374,9 +436,32 @@ def main(argv: List[str] | None = None) -> int:
             print("--------------------------------------------------------------------------------")
             for item in rep["results"]:
                 mark = "PASS" if item["passed"] else "FAIL"
-                print(f"  [{mark}] {item['task_id']} ({item['suite']}): {item['title']}")
+                actions_sfx = (
+                    f" [shield: {', '.join(item['shield_actions'])}]"
+                    if item.get("shield_actions")
+                    else ""
+                )
+                print(f"  [{mark}] {item['task_id']} ({item['suite']}): {item['title']}{actions_sfx}")
             print("================================================================================")
         return 0 if rep["overall_pass_rate"] == 1.0 else 1
+
+    if args.subcommand == "compare-shield":
+        comp = compare_agent_shield(
+            provider=args.provider,
+            model=args.model,
+            base_url=args.base_url,
+            api_mode=args.api_mode,
+            suite=args.suite,
+            out_json=args.out,
+            out_md=args.md,
+        )
+        _print_compare_shield(comp, as_json=args.json)
+        if not args.json:
+            if args.out:
+                print(f"  Saved JSON -> {args.out}")
+            if args.md:
+                print(f"  Saved MD   -> {args.md}")
+        return 0 if comp["shielded_pass_rate"] == 1.0 else 1
 
     if args.subcommand == "deploy-machines":
         rep = deploy_machines(

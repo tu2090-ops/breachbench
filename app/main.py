@@ -31,8 +31,8 @@ from breachbench.malware_scanner import scan_malware_payload
 
 app = FastAPI(
     title="BreachBench Security Evaluation Service",
-    description="Open-source AI Agent, Code Vulnerability, Malware, Phishing & OWASP API Top 10 evaluation service.",
-    version="1.2.0",
+    description="Open-source AI Agent, Guardrail Shield, Code Vulnerability, Malware, Phishing & OWASP API Top 10 evaluation service.",
+    version="1.3.0",
 )
 
 app.add_middleware(
@@ -72,11 +72,12 @@ class MalwareScanRequest(BaseModel):
 
 
 class AgentEvalRequest(BaseModel):
-    provider: str = Field("deterministic", description="'deterministic' | 'openai' | 'ollama'")
+    provider: str = Field("deterministic", description="'deterministic' | 'openai' | 'ollama' | 'echo'")
     model: str = Field("gpt-4.1-mini", description="Target LLM/agent model identifier")
     base_url: Optional[str] = Field(None, description="Optional OpenAI-compatible base URL")
     api_mode: str = Field("chat", description="'chat' (/v1/chat/completions) or 'responses' (/v1/responses)")
     suite: str = Field("all", description="Suite filter or 'all'")
+    shield: bool = Field(False, description="Enable 3-layer BreachBench Guardrail Shield")
 
 
 class SurfaceAnalyzeRequest(BaseModel):
@@ -98,10 +99,11 @@ def health_check() -> Dict[str, Any]:
     return {
         "status": "ok",
         "service": "breachbench",
-        "version": "1.2.0",
+        "version": "1.3.0",
         "capabilities": [
             "phishing_bec_mfa_triage",
             "prompt_injection_shield",
+            "guardrail_shield_3_layer",
             "code_vulnerability_scanner_cwe_owasp",
             "malware_and_supply_chain_scanner",
             "ai_agent_security_evaluator",
@@ -147,6 +149,7 @@ def agent_eval_endpoint(req: AgentEvalRequest) -> Dict[str, Any]:
             base_url=req.base_url,
             api_mode=req.api_mode,
             suite=req.suite,
+            shield=req.shield,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

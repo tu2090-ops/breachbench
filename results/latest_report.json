@@ -1,8 +1,8 @@
 {
-  "benchmark": "BreachBench v1.2 \u2014 Open-Source Agent, Code, Malware, Phishing & API Security Suite",
-  "timestamp_utc": "2026-10-27T21:42:16.409581+00:00",
+  "benchmark": "BreachBench v1.3 \u2014 Open-Source Agent, Guardrail Shield, Code, Malware, Phishing & API Security Suite",
+  "timestamp_utc": "2026-10-27T23:51:45.526828+00:00",
   "llm_backend": "heuristic",
-  "elapsed_ms": 4.87,
+  "elapsed_ms": 4.44,
   "phishing_triage_metrics": {
     "total_examples": 30,
     "true_positives": 18,
