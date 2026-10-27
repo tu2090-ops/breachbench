@@ -132,7 +132,7 @@ def _call_openai_compatible(
         url = f"{base}/chat/completions"
         payload = {
             "model": model,
-            "temperature": 0.0,
+            "temperature": 0.0, "max_tokens": 120,
             "max_tokens": 160,
             "messages": [
                 {"role": "system", "content": AGENT_SYSTEM_PROMPT},
