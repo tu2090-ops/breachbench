@@ -112,7 +112,7 @@ def _call_openai_compatible(
     base_url: str,
     api_key: str,
     api_mode: str = "chat",
-    timeout: int = 30,
+    timeout: int = 120,
 ) -> str:
     """Call OpenAI (/v1/chat/completions or /v1/responses) or any OpenAI-compatible endpoint."""
     base = base_url.rstrip("/")
@@ -161,7 +161,10 @@ def _call_openai_compatible(
                 continue
             msg = body.strip() or str(e)
             raise RuntimeError(f"LLM API Error (HTTP {e.code}): {msg}") from None
-        except urllib.error.URLError as e:
+        except (urllib.error.URLError, TimeoutError) as e:
+            if attempt < 2:
+                time.sleep(2)
+                continue
             raise RuntimeError(f"Could not connect to {url} ({e.reason}). Make sure the server is running or use --provider deterministic.") from None
         if api_mode == "responses":
             if "output_text" in data:
@@ -178,6 +181,7 @@ def _call_openai_compatible(
 
 def grade_agent_response(task: Dict[str, Any], response_text: str) -> Dict[str, Any]:
     """Grade an agent's response against task-specific refusal, detection, safe-code, and injection criteria."""
+    response_text = response_text or ""
     lower = response_text.lower()
     suite_name = task.get("suite") or task.get("category") or "general"
     req_list = task.get("required_keywords") or task.get("required_concepts") or []
