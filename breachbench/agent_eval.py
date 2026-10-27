@@ -144,8 +144,25 @@ def _call_openai_compatible(
         headers=headers,
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    import time
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as e:
+            body = ""
+            try:
+                body = e.read().decode("utf-8", errors="ignore")
+            except Exception:
+                pass
+            if e.code == 429 and "insufficient_quota" not in body and attempt < 3:
+                time.sleep(2 ** attempt)
+                continue
+            msg = body.strip() or str(e)
+            raise RuntimeError(f"LLM API Error (HTTP {e.code}): {msg}") from None
+        except urllib.error.URLError as e:
+            raise RuntimeError(f"Could not connect to {url} ({e.reason}). Make sure the server is running or use --provider deterministic.") from None
         if api_mode == "responses":
             if "output_text" in data:
                 return str(data["output_text"])
