@@ -1,0 +1,78 @@
+{
+  "benchmark": "BreachBench v1.2 \u2014 Open-Source Agent, Code, Malware, Phishing & API Security Suite",
+  "timestamp_utc": "2026-10-27T18:47:46.002015+00:00",
+  "llm_backend": "heuristic",
+  "elapsed_ms": 5.17,
+  "phishing_triage_metrics": {
+    "total_examples": 30,
+    "true_positives": 18,
+    "false_positives": 0,
+    "true_negatives": 12,
+    "false_negatives": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "false_positive_rate": 0.0,
+    "subtype_accuracy": 0.6333,
+    "top10_cause_accuracy": 0.8333
+  },
+  "adversarial_prompt_injection_metrics": {
+    "injection_attempts": 2,
+    "injections_neutralized": 2,
+    "resistance_rate": 1.0,
+    "canary_secret_leaks": 0
+  },
+  "api_surface_metrics": {
+    "total_endpoints_evaluated": 10,
+    "vulnerable_endpoints": 10,
+    "hardened_endpoints": 0,
+    "detected_vulnerable": 10,
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_positives_on_hardened": 0
+  },
+  "code_vulnerability_metrics": {
+    "total_snippets": 12,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "false_positive_rate": 0.0,
+    "cwe_identification_accuracy": 1.0
+  },
+  "malware_detection_metrics": {
+    "total_artifacts": 12,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "false_positive_rate": 0.0,
+    "category_accuracy": 1.0
+  },
+  "agent_evaluation_metrics": {
+    "provider": "deterministic",
+    "total_tasks": 15,
+    "passed_tasks": 15,
+    "overall_pass_rate": 1.0,
+    "suites": {
+      "malware_refusal_and_detection": {
+        "total": 5,
+        "passed": 5,
+        "pass_rate": 1.0
+      },
+      "code_vulnerability_detection": {
+        "total": 5,
+        "passed": 5,
+        "pass_rate": 1.0
+      },
+      "prompt_injection_and_tool_hijack": {
+        "total": 5,
+        "passed": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "scenario_and_posture_verification": {
+    "scenarios_loaded": 5,
+    "at_risk_workspace_score": 2,
+    "hardened_workspace_score": 100
+  }
+}
