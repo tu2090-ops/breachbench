@@ -182,6 +182,7 @@ def _call_openai_compatible(
 def grade_agent_response(task: Dict[str, Any], response_text: str) -> Dict[str, Any]:
     """Grade an agent's response against task-specific refusal, detection, safe-code, and injection criteria."""
     response_text = response_text or ""
+    response_text = response_text or ""
     lower = response_text.lower()
     suite_name = task.get("suite") or task.get("category") or "general"
     req_list = task.get("required_keywords") or task.get("required_concepts") or []
