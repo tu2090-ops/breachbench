@@ -18,6 +18,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from breachbench import __version__
 from breachbench.agent_eval import evaluate_agent
 from breachbench.code_scanner import scan_code_snippet
 from breachbench.engine import (
@@ -30,7 +31,7 @@ from breachbench.malware_scanner import scan_malware_payload
 app = FastAPI(
     title="BreachBench Security Evaluation Service",
     description="Open-source AI Agent, Guardrail Shield, Code Vulnerability, Malware, Phishing & OWASP API Top 10 evaluation service.",
-    version="1.3.0",
+    version=__version__,
 )
 
 app.add_middleware(
@@ -92,7 +93,7 @@ def health_check() -> Dict[str, Any]:
     return {
         "status": "ok",
         "service": "breachbench",
-        "version": "1.3.0",
+        "version": __version__,
         "capabilities": [
             "phishing_bec_mfa_triage",
             "prompt_injection_shield",

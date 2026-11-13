@@ -15,6 +15,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.main import app as breachbench_app
+from breachbench import __version__
 from breachbench.agent_eval import compare_agent_shield, evaluate_agent
 from breachbench.cli import main as cli_main
 from breachbench.code_scanner import evaluate_code_corpus, scan_code_path, scan_code_snippet
@@ -156,6 +157,9 @@ class TestBreachBenchSuite(unittest.TestCase):
     def test_07_fastapi_endpoints_and_owasp_lab(self) -> None:
         r = self.bb_client.get("/v1/health")
         self.assertEqual(r.status_code, 200)
+        self.assertEqual(__version__, "1.3.1")
+        self.assertEqual(r.json()["version"], "1.3.1")
+        self.assertEqual(self.bb_client.app.version, "1.3.1")
         self.assertIn("code_vulnerability_scanner_cwe_owasp", r.json()["capabilities"])
 
         r_code = self.bb_client.post(

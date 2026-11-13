@@ -58,4 +58,15 @@ Do not commit regenerated files under `results/` unless you intentionally update
 4. Update [README.md](README.md) or [CHANGELOG.md](CHANGELOG.md) when user-facing behavior, flags, or endpoints change.
 5. Open a pull request against `https://github.com/tu2090-ops/breachbench` with what changed, how you tested it, and any follow-up the maintainer must do (secrets, PyPI, allowlists).
 
+## Releases
+
+The package version is `1.3.1` (`pyproject.toml`, `breachbench/__init__.py`). Tag the next PyPI/GitHub release as **`v1.3.1`**. Do not move or reuse tag `v1.3.0`; it already points at an older commit on origin.
+
+```bash
+git checkout main
+git pull
+git tag v1.3.1
+git push origin v1.3.1
+```
+
 Issues: [github.com/tu2090-ops/breachbench/issues](https://github.com/tu2090-ops/breachbench/issues).
