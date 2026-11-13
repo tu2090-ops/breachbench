@@ -2,16 +2,22 @@
 
 All notable changes to **BreachBench** are documented in this file.
 
+## [1.3.2] - 2026-11-13
+
+- Document that BreachBench is published on PyPI (`pip install breachbench`).
+- Default `breachbench benchmark` JSON/Markdown output to `./results` under the current working directory (never site-packages).
+- `POST /v1/agent/eval` returns HTTP 400 for an unknown provider.
+- Add `SECURITY.md` (GitHub Security Advisories; supported versions 1.3.x).
+- Release workflow: fail if the git tag does not match `pyproject.toml`, clean `dist/` before build, overwrite GitHub Release assets.
+
 ## [1.3.1] - 2026-11-13
 
 - README rewrite with numbered Quick Start and architecture diagrams.
 - OWASP lab endpoint parity with all 10 `/vuln/*` routes in `data/api_eval.json` and matching hardened counterparts.
 - Installer dry-run fix: `./install.sh --multi-machine --dry-run` no longer passes an unsupported CLI flag.
 - Added `CONTRIBUTING.md`.
-- PyPI packaging (SPDX license, bundled eval corpora, Trusted Publishing workflow ready for tag `v1.3.1`).
+- PyPI packaging (SPDX license, bundled eval corpora, Trusted Publishing).
 - Removal of an unrelated posture integration (already on `main`; included in this release).
-
-Do not move tag `v1.3.0`; cut this release with `git tag v1.3.1`.
 
 ## [1.3.0] - 2026-10-27
 

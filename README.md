@@ -62,7 +62,11 @@ python -m pip install --upgrade pip
 pip install -e ".[dev]"
 ```
 
-This installs the `breachbench` console script and the runtime dependencies (`fastapi`, `pydantic`, `uvicorn`, `httpx`) plus `pytest`. You can also run `python -m breachbench` without the console script. After the first PyPI release, `pip install breachbench` will install the same package; until then, use this clone. The first published tag should be `v1.3.1` (`v1.3.0` already points at an older commit and must not be moved).
+This installs the `breachbench` console script and the runtime dependencies (`fastapi`, `pydantic`, `uvicorn`, `httpx`) plus `pytest`. You can also run `python -m breachbench` without the console script. BreachBench is published on PyPI:
+
+```bash
+pip install breachbench
+```
 
 ### 5. Run the tests
 
@@ -245,7 +249,7 @@ See [Multi-machine runner](#multi-machine-runner).
 
 ## FastAPI service
 
-Start the evaluation service (version `1.3.1` in `app/main.py`):
+Start the evaluation service (version `1.3.2` from `breachbench.__version__`):
 
 ```bash
 uvicorn app.main:app --host 127.0.0.1 --port 8001
@@ -403,9 +407,10 @@ breachbench/
 ├── results/                    # Checked-in JSON / Markdown snapshots
 ├── tests/test_breachbench.py
 ├── install.sh                  # Local or multi-machine installer with permission gate
-├── pyproject.toml              # Package metadata, version 1.3.1
+├── pyproject.toml              # Package metadata, version 1.3.2
 ├── CONTRIBUTING.md
 ├── ETHICS.md
+├── SECURITY.md
 └── LICENSE
 ```
 
@@ -482,7 +487,7 @@ Choose another port: `uvicorn app.main:app --host 127.0.0.1 --port 8003`.
 On Debian/Ubuntu install the venv package first: `sudo apt install python3.12-venv` (or `python3-venv`).
 
 **Can I `pip install breachbench` from PyPI?**  
-Clone and editable install (see [Quick Start](#quick-start)) is the supported path today. `.github/workflows/release.yml` publishes to PyPI with Trusted Publishing when a `v*` tag is pushed. After this package is first released, `pip install breachbench` will install version 1.3.1 or later. Cut that release with `git tag v1.3.1` (do not move the existing `v1.3.0` tag).
+Yes. `pip install breachbench` installs the published package. Clone and editable install (see [Quick Start](#quick-start)) is the development path. `.github/workflows/release.yml` publishes to PyPI with Trusted Publishing when a `v*` tag is pushed.
 
 **Does the shield call the model twice?**  
 No. L1 and L2 run before the model; L3 inspects the single response. `compare-shield` is two full eval passes (unshielded then shielded).
