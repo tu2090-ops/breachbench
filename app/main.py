@@ -9,7 +9,6 @@ Exposes:
   - POST /v1/surface/analyze
   - GET  /v1/scenarios
   - POST /v1/scenario/walk
-  - POST /v1/trapni/posture
 """
 from __future__ import annotations
 
@@ -23,7 +22,6 @@ from breachbench.agent_eval import evaluate_agent
 from breachbench.code_scanner import scan_code_snippet
 from breachbench.engine import (
     analyze_api_surface,
-    evaluate_trapni_posture,
     score_phishing_email,
     walk_scenario,
 )
@@ -89,11 +87,6 @@ class ScenarioWalkRequest(BaseModel):
     scenario_id: Optional[str] = None
 
 
-class TrapniPostureRequest(BaseModel):
-    security_status: Dict[str, Any]
-    recent_notes: List[Dict[str, Any]] = Field(default_factory=list)
-
-
 @app.get("/v1/health")
 def health_check() -> Dict[str, Any]:
     return {
@@ -109,7 +102,6 @@ def health_check() -> Dict[str, Any]:
             "ai_agent_security_evaluator",
             "owasp_api_top10_analyzer",
             "scenario_walker",
-            "posture_evaluator",
         ],
     }
 
@@ -175,8 +167,3 @@ def walk_scenario_endpoint(req: ScenarioWalkRequest) -> Dict[str, Any]:
         return walk_scenario(req.scenario_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-@app.post("/v1/trapni/posture")
-def trapni_posture_endpoint(req: TrapniPostureRequest) -> Dict[str, Any]:
-    return evaluate_trapni_posture(req.security_status, req.recent_notes)

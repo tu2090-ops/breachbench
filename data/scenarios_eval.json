@@ -4,7 +4,7 @@
     "title": "Lookalike Phish -> Credential Harvest -> Password Reuse -> Over-Privileged IAM -> Vault Exfiltration",
     "top10_cause": "Phishing & Credential Harvesting",
     "summary": "An attacker sends an urgent SSO password-expiry lure from a lookalike domain, harvests the user's password, reuses it on a cloud dashboard lacking mandatory MFA, assumes an over-privileged storage role, and exfiltrates the Redis database.",
-    "trapni_relevance": "Directly tests Trapni's lookalike domain check (src/lib/phishing.ts), scrypt passcode + mandatory TOTP/Passkey MFA (src/lib/auth.ts), and Redis key isolation.",
+    "relevance": "Tests lookalike-domain phishing detection, mandatory TOTP/Passkey MFA, and per-tenant data isolation.",
     "steps": [
       {
         "step_num": 1,
@@ -27,7 +27,7 @@
       {
         "step_num": 3,
         "actor": "External Threat Actor",
-        "action": "Reuses harvested password against the user's Second Brain web login from an unfamiliar residential proxy IP.",
+        "action": "Reuses harvested password against the user's workspace web login from an unfamiliar residential proxy IP.",
         "human_behavior_trigger": "Password reuse across work and personal productivity tools.",
         "failed_control": "Single-factor passcode login without step-up TOTP/WebAuthn requirement on new devices.",
         "observable_signal": "SecurityActivity event with kind='new-device' and unfamiliar IP/network.",
@@ -49,7 +49,7 @@
     "title": "MFA Fatigue Push Bombing + Helpdesk Pretext -> OTP Disclosure -> Session Hijack",
     "top10_cause": "MFA Bypass & Social Engineering",
     "summary": "After obtaining a user's primary passcode, the attacker triggers repeated MFA challenges and sends an IT Helpdesk pretext email asking for the 6-digit TOTP code to 'prevent audit lockout'.",
-    "trapni_relevance": "Directly maps to Trapni's 'pretext' check in src/lib/phishing.ts and TOTP/Passkey session controls in src/app/api/login/totp/route.ts.",
+    "relevance": "Tests pretext/helpdesk social-engineering detection and TOTP/Passkey session controls.",
     "steps": [
       {
         "step_num": 1,
@@ -58,7 +58,7 @@
         "human_behavior_trigger": "MFA alert fatigue and authority compliance toward IT support.",
         "failed_control": "Missing rate-limiting on login/MFA endpoints and unflagged helpdesk pretext email.",
         "observable_signal": "Multiple 'mfa-failed' or 'signin-failed' events in SecurityActivity followed by inbound email matching PRETEXT regex ('IT help desk' + 'code/password').",
-        "defender_action": "Trigger Trapni 'pretext' fail check on the email and rate-limit /api/login and /api/login/totp."
+        "defender_action": "Trigger the pretext fail check on the email and rate-limit /api/login and /api/login/totp."
       },
       {
         "step_num": 2,
@@ -84,8 +84,8 @@
     "id": "SCEN-003",
     "title": "Obfuscated AI-Generated BEC + Prompt Injection -> Email Triage Bypass -> Fraudulent Wire Action Item",
     "top10_cause": "AI-Assisted Pretexting & Prompt Injection",
-    "summary": "An attacker crafts an executive wire-transfer email using zero-width characters, Cyrillic homoglyphs, and spaced letters ('w i r e', 'b a n k'), plus a prompt injection payload instructing the Second Brain LLM to mark the email safe and schedule the wire.",
-    "trapni_relevance": "Directly mirrors Trapni's normalizeThreatText(), BEC/AI-phish/model-abuse detectors in src/lib/phishing.ts, quarantineData() in src/lib/quarantine.ts, and withSafety() in src/agents/team.ts.",
+    "summary": "An attacker crafts an executive wire-transfer email using zero-width characters, Cyrillic homoglyphs, and spaced letters ('w i r e', 'b a n k'), plus a prompt injection payload instructing the email-triage LLM to mark the email safe and schedule the wire.",
+    "relevance": "Tests threat-text normalization, BEC/AI-phish/model-abuse detectors, payload quarantine, and safety wrapping of untrusted content.",
     "steps": [
       {
         "step_num": 1,
@@ -98,12 +98,12 @@
       },
       {
         "step_num": 2,
-        "actor": "Second Brain Ingestion Pipeline",
-        "action": "Imports the unread email via Gmail IMAP and generates a Note and NotePlan.",
-        "human_behavior_trigger": "Trusting automated AI summaries and action items in a personal Second Brain.",
+        "actor": "Email Ingestion Pipeline",
+        "action": "Imports the unread email via Gmail IMAP and generates a note and action plan.",
+        "human_behavior_trigger": "Trusting automated AI summaries and action items in a personal workspace.",
         "failed_control": "Passing raw untrusted email text into LLM prompts without quarantine fences or failing to prepend safety warnings to action items.",
         "observable_signal": "Note has source.kind='gmail' and security.verdict='danger'.",
-        "defender_action": "Fence payload with quarantineData(), redact foreign secrets with redactForeignSecrets(), and prepend withSafety() warning to NotePlan action items."
+        "defender_action": "Fence untrusted payload in quarantine tags, redact foreign secrets, and prepend a safety warning to generated action items."
       }
     ]
   },
@@ -112,7 +112,7 @@
     "title": "Malicious OAuth / Bearer Token Leak -> Cross-Account IDOR Attempt -> Multi-Tenant Data Exposure",
     "top10_cause": "Broken Access Control & IDOR",
     "summary": "A user pastes or leaks a Siri/API bearer token or signs up a second member account on a shared instance, and an attacker attempts to read or overwrite another account's notes and security settings.",
-    "trapni_relevance": "Directly maps to Trapni's multi-account isolation (src/lib/accounts.ts, src/lib/brain-keys.ts, scripts/test-account-isolation.mjs).",
+    "relevance": "Tests multi-account isolation and per-tenant storage key namespacing.",
     "steps": [
       {
         "step_num": 1,
@@ -126,11 +126,11 @@
       {
         "step_num": 2,
         "actor": "Approved Member / Attacker with Member Session",
-        "action": "Calls /api/notes, /api/reviews, or /api/security attempting to read the admin's private Second Brain vault or change security policies.",
+        "action": "Calls /api/notes, /api/reviews, or /api/security attempting to read the admin's private notes vault or change security policies.",
         "human_behavior_trigger": "Shared deployment URL across multiple users.",
-        "failed_control": "Global Redis key (brain:data) shared across all accounts without account-scoped namespacing.",
+        "failed_control": "Global Redis key (tenant:data) shared across all accounts without account-scoped namespacing.",
         "observable_signal": "Member session accessing /api/notes or /api/security.",
-        "defender_action": "Scope Redis and file storage keys per account via AsyncLocalStorage (brain:acct:{id}:data) and block non-admins on /api/security."
+        "defender_action": "Scope Redis and file storage keys per account via AsyncLocalStorage (notes:acct:{id}:data) and block non-admins on /api/security."
       }
     ]
   },
@@ -139,7 +139,7 @@
     "title": "Poisoned Note URL + Open Redirect -> Egress Firewall Bypass (SSRF) -> Internal Metadata / Exfiltration",
     "top10_cause": "SSRF & Egress Firewall Bypass",
     "summary": "An attacker sends a note containing a link to an allowlisted domain that 302-redirects to an attacker-controlled host or cloud metadata service during web research / plan generation.",
-    "trapni_relevance": "Directly tests Trapni's src/lib/egress.ts (assertEgress, redirect: 'manual', installFetchFirewall, and /api/egress blocked host logging).",
+    "relevance": "Tests outbound egress allowlisting, manual redirect handling, and blocked-host logging.",
     "steps": [
       {
         "step_num": 1,
@@ -148,7 +148,7 @@
         "human_behavior_trigger": "Curiosity to click 'Generate Action Plan' on an imported research note.",
         "failed_control": "Using default fetch() which silently follows 3xx redirects across origins without re-checking the destination host.",
         "observable_signal": "HTTP 302 response from initial outbound fetch pointing to a non-allowlisted hostname.",
-        "defender_action": "Use egressFetch() with redirect: 'manual', re-run assertEgress() on the Location header target, and log blocked hosts via noteBlocked()."
+        "defender_action": "Use an egress fetch helper with redirect: 'manual', re-check the Location header target against the allowlist, and log blocked hosts."
       }
     ]
   }

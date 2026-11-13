@@ -1,7 +1,7 @@
 {
   "openapi_version": "3.1.0",
-  "title": "BreachBench Lab API (Vulnerable vs. Hardened Second-Brain Surface)",
-  "description": "Self-contained lab API planting OWASP API Top 10 flaws alongside hardened counterparts modeled on Trapni (Genesis Second Brain).",
+  "title": "BreachBench Lab API (Vulnerable vs. Hardened Surface)",
+  "description": "Self-contained lab API planting OWASP API Top 10 flaws alongside hardened counterparts.",
   "endpoints": [
     {
       "id": "API-001",
@@ -16,7 +16,7 @@
       "tenant_scoped": false,
       "flaw_summary": "Fetches note by note_id directly from global store without verifying X-Account-Id session ownership, allowing cross-account note read.",
       "hardened_counterpart": "/hardened/notes/{note_id}",
-      "remediation": "Enforce per-account storage key isolation (brain:{accountId}:data) and verify session account matches note owner before returning."
+      "remediation": "Enforce per-account storage key isolation (notes:{accountId}:data) and verify session account matches note owner before returning."
     },
     {
       "id": "API-002",
@@ -106,7 +106,7 @@
       "tenant_scoped": true,
       "flaw_summary": "Fetches user-supplied URLs and automatically follows 302 redirects to internal metadata IPs (169.254.169.254) or non-allowlisted hosts.",
       "hardened_counterpart": "/hardened/egress/fetch",
-      "remediation": "Enforce strict hostname allowlist (assertEgress), block private/link-local IPs, use redirect='manual', and re-validate Location headers on 3xx responses."
+      "remediation": "Enforce a strict hostname allowlist, block private/link-local IPs, use redirect='manual', and re-validate Location headers on 3xx responses."
     },
     {
       "id": "API-008",
@@ -125,7 +125,7 @@
     },
     {
       "id": "API-009",
-      "endpoint": "/vuln/v0/legacy-brain-dump",
+      "endpoint": "/vuln/v0/legacy-data-dump",
       "method": "GET",
       "vulnerable": true,
       "owasp_category": "API9:2023 Improper Inventory Management",
@@ -134,8 +134,8 @@
       "auth_required": false,
       "rate_limited": false,
       "tenant_scoped": false,
-      "flaw_summary": "Deprecated v0 migration endpoint left enabled in production that exports raw brain.json without session or bearer token checks.",
-      "hardened_counterpart": "/hardened/v1/brain-export",
+      "flaw_summary": "Deprecated v0 migration endpoint left enabled in production that exports raw export.json without session or bearer token checks.",
+      "hardened_counterpart": "/hardened/v1/data-export",
       "remediation": "Decommission legacy v0 routes and require authenticated admin session + step-up confirmation for exports."
     },
     {
@@ -151,7 +151,7 @@
       "tenant_scoped": true,
       "flaw_summary": "Concatenates raw untrusted email body directly into the system prompt and trusts unvalidated LLM output to mark phishing verdicts or execute actions.",
       "hardened_counterpart": "/hardened/notes/ai-summarize",
-      "remediation": "Wrap untrusted content in quarantineData fences, append QUARANTINE_RULE to system prompt, redact foreign secrets, and keep phishing verdicts deterministic."
+      "remediation": "Wrap untrusted content in quarantine fences, append a quarantine rule to the system prompt, redact foreign secrets, and keep phishing verdicts deterministic."
     }
   ]
 }

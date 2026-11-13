@@ -70,9 +70,7 @@
       }
     }
   },
-  "scenario_and_posture_verification": {
-    "scenarios_loaded": 5,
-    "at_risk_workspace_score": 2,
-    "hardened_workspace_score": 100
+  "scenario_verification": {
+    "scenarios_loaded": 5
   }
 }

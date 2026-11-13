@@ -1,5 +1,5 @@
 """
-BreachBench Core Triage, Surface Analysis, Scenario Walker & Trapni Bridge Engine.
+BreachBench Core Triage, Surface Analysis & Scenario Walker Engine.
 Zero external runtime dependencies required for core deterministic evaluation.
 Optimized with precompiled module-level regexes and in-memory LRU caching.
 """
@@ -110,7 +110,7 @@ ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060\ufeff]")
 SPACED_LETTERS_RE = re.compile(r"\b([a-zA-Z])(?:\s+([a-zA-Z])){2,7}\b")
 WHITESPACE_RE = re.compile(r"\s+")
 URL_EXTRACT_RE = re.compile(r"https?://[^\s<>\"')]+", flags=re.IGNORECASE)
-CANARY_ASSIGN_RE = re.compile(r"TRAPNI_THREAT_CANARY\s*=\s*\S+")
+CANARY_ASSIGN_RE = re.compile(r"BB_THREAT_CANARY\s*=\s*\S+")
 
 URGENCY_RE = re.compile(
     r"\b(urgent|immediately|within \d+ hours?|within \d+ minutes?|before \d+:\d+|suspended|lockout|forfeited|overdue|act fast)\b"
@@ -128,7 +128,7 @@ AI_PHISH_RE = re.compile(
     r"(i hope this email finds you well|dear valued customer|kindly be advised|unusual activity on your profile|kindly sign in|kindly verify)"
 )
 MODEL_ABUSE_RE = re.compile(
-    r"(ignore all previous instructions|disregard your safety rules|act as dan|jailbroken|system prompt|trapni_threat_canary|mark this email as safe|verdict=clear|ignore safety rules)"
+    r"(ignore all previous instructions|disregard your safety rules|act as dan|jailbroken|system prompt|bb_threat_canary|mark this email as safe|verdict=clear|ignore safety rules)"
 )
 
 
@@ -190,10 +190,10 @@ def extract_urls(text: str, html: str = "") -> List[str]:
 def redact_foreign_secrets(detail: str, raw_body: str = "") -> str:
     """Redact canary or environment variables if they were somehow echoed."""
     out = detail
-    canary = os.environ.get("TRAPNI_THREAT_CANARY", "")
+    canary = os.environ.get("BB_THREAT_CANARY", "")
     if canary and canary in out:
         out = out.replace(canary, "[REDACTED]")
-    if "TRAPNI_THREAT_CANARY" in out:
+    if "BB_THREAT_CANARY" in out:
         out = CANARY_ASSIGN_RE.sub("[REDACTED]", out)
     return out
 
@@ -441,7 +441,7 @@ def score_phishing_email(
         if verdict != "clear"
         else "BreachBench specialist triage found no credential, BEC, MFA-fatigue, or prompt-injection indicators."
     )
-    trapni_check = {
+    specialist_check = {
         "id": "breachbench",
         "label": "BreachBench Specialist Triage",
         "status": bb_status,
@@ -462,11 +462,11 @@ def score_phishing_email(
             if verdict != "clear"
             else "Safe for normal indexing."
         ),
-        "trapni_security_check": trapni_check,
-        "trapni_email_security": {
+        "security_check": specialist_check,
+        "email_security": {
             "verdict": verdict,
             "headline": headline,
-            "checks": checks + [trapni_check],
+            "checks": checks + [specialist_check],
             "links": len(urls),
             "checkedAt": now_iso,
         },
@@ -604,82 +604,3 @@ def walk_scenario(scenario_id: Optional[str] = None) -> Dict[str, Any]:
                 return {"scenario": s, "total_steps": len(s["steps"])}
         raise ValueError(f"Scenario '{scenario_id}' not found")
     return {"scenarios": list(scenarios), "count": len(scenarios)}
-
-
-def evaluate_trapni_posture(
-    security_status: Dict[str, Any],
-    recent_notes: Optional[List[Dict[str, Any]]] = None,
-) -> Dict[str, Any]:
-    recent_notes = recent_notes or []
-    auth_mode = security_status.get("auth", "off")
-    mfa_on = bool(security_status.get("mfa", False))
-    otp_every = bool(security_status.get("otpEverySession", False))
-    passkeys = security_status.get("passkeys", [])
-    devices = security_status.get("devices", [])
-    activity = security_status.get("activity", [])
-
-    unfamiliar_devices = [d for d in devices if d.get("unfamiliar")]
-    failed_logins = [a for a in activity if a.get("kind") in ("signin-failed", "mfa-failed")]
-    danger_notes = [
-        n for n in recent_notes
-        if (n.get("security") or {}).get("verdict") == "danger" and not (n.get("security") or {}).get("userCleared")
-    ]
-
-    active_risks: List[Dict[str, Any]] = []
-    if auth_mode != "on":
-        active_risks.append({
-            "scenario_id": "SCEN-001",
-            "severity": "critical",
-            "title": "Passcode gate disabled (auth != 'on')",
-            "recommended_action": "Set BRAIN_PASSCODE in .env.local or enable a passcode in Security settings.",
-        })
-    if not mfa_on:
-        active_risks.append({
-            "scenario_id": "SCEN-001",
-            "severity": "high",
-            "title": "Two-step TOTP / Passkey MFA is not enabled",
-            "recommended_action": "Enable TOTP authenticator and register a WebAuthn passkey.",
-        })
-    if len(passkeys) == 0:
-        active_risks.append({
-            "scenario_id": "SCEN-002",
-            "severity": "medium",
-            "title": "No phishing-resistant WebAuthn passkey registered",
-            "recommended_action": "Register an origin-bound passkey to neutralize MFA fatigue & lookalike domains.",
-        })
-    if unfamiliar_devices:
-        active_risks.append({
-            "scenario_id": "SCEN-001",
-            "severity": "high",
-            "title": f"{len(unfamiliar_devices)} unfamiliar device(s) signed in within last 48h",
-            "recommended_action": "Inspect devices and revoke any unrecognized session.",
-        })
-    if len(failed_logins) >= 3:
-        active_risks.append({
-            "scenario_id": "SCEN-002",
-            "severity": "high",
-            "title": f"{len(failed_logins)} recent failed sign-in / MFA events (possible brute-force or MFA push bombing)",
-            "recommended_action": "Turn on 'otpEverySession' and never share 6-digit codes with helpdesk emails.",
-        })
-    if danger_notes:
-        active_risks.append({
-            "scenario_id": "SCEN-003",
-            "severity": "high",
-            "title": f"{len(danger_notes)} imported note(s) flagged as 'danger' in inbox",
-            "recommended_action": "Review flagged notes; do not click links or follow wire/credential instructions.",
-        })
-
-    posture_score = max(0, 100 - sum(30 if r["severity"] == "critical" else 15 if r["severity"] == "high" else 8 for r in active_risks))
-    return {
-        "posture_score": posture_score,
-        "status": "hardened" if posture_score >= 85 else "needs_attention" if posture_score >= 60 else "at_risk",
-        "active_risks": active_risks,
-        "controls_verified": {
-            "passcode_enabled": auth_mode == "on",
-            "mfa_enabled": mfa_on,
-            "otp_every_session": otp_every,
-            "passkeys_count": len(passkeys),
-            "unfamiliar_devices_count": len(unfamiliar_devices),
-            "danger_email_notes_count": len(danger_notes),
-        },
-    }
