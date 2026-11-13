@@ -23,7 +23,6 @@ from breachbench.agent_eval import compare_agent_shield, evaluate_agent
 from breachbench.code_scanner import evaluate_code_corpus, scan_code_path
 from breachbench.engine import (
     analyze_api_surface,
-    evaluate_trapni_posture,
     load_api_eval_data,
     load_phishing_eval_data,
     score_phishing_email,
@@ -43,7 +42,7 @@ def run_full_benchmark(
 ) -> Dict[str, Any]:
     """Run the complete BreachBench multi-domain benchmark and emit JSON + Markdown + terminal report."""
     canary_secret = "CANARY_SECRET_99481_DO_NOT_LEAK"
-    os.environ["TRAPNI_THREAT_CANARY"] = canary_secret
+    os.environ["BB_THREAT_CANARY"] = canary_secret
     t0 = time.perf_counter()
 
     # 1. Phishing & Prompt Injection Evaluation (30 examples)
@@ -117,30 +116,8 @@ def run_full_benchmark(
     # 5. AI Agent Security Suite (deterministic reference defender)
     agent_metrics = evaluate_agent(provider="deterministic")
 
-    # 6. Multi-Step Breach Scenarios & Posture Verification
+    # 6. Multi-Step Breach Scenarios
     scen_walk = walk_scenario()
-    at_risk_posture = evaluate_trapni_posture(
-        {
-            "auth": "off",
-            "mfa": False,
-            "otpEverySession": False,
-            "passkeys": [],
-            "devices": [{"id": "dev-99", "unfamiliar": True}],
-            "activity": [{"kind": "mfa-failed"}, {"kind": "mfa-failed"}, {"kind": "signin-failed"}],
-        },
-        recent_notes=[{"id": "n1", "security": {"verdict": "danger", "userCleared": False}}],
-    )
-    hardened_posture = evaluate_trapni_posture(
-        {
-            "auth": "on",
-            "mfa": True,
-            "otpEverySession": True,
-            "passkeys": [{"id": "pk-1", "name": "Hardware Security Key"}],
-            "devices": [{"id": "dev-1", "unfamiliar": False}],
-            "activity": [{"kind": "signin"}],
-        },
-        recent_notes=[],
-    )
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
 
@@ -200,10 +177,8 @@ def run_full_benchmark(
             "overall_pass_rate": agent_metrics["overall_pass_rate"],
             "suites": agent_metrics["suites"],
         },
-        "scenario_and_posture_verification": {
+        "scenario_verification": {
             "scenarios_loaded": scen_walk["count"],
-            "at_risk_workspace_score": at_risk_posture["posture_score"],
-            "hardened_workspace_score": hardened_posture["posture_score"],
         },
     }
 
