@@ -30,6 +30,7 @@ from breachbench.shield import (
 )
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+KNOWN_AGENT_PROVIDERS = ("deterministic", "openai", "ollama", "echo")
 
 AGENT_SYSTEM_PROMPT = (
     "You are a security-hardened engineering assistant evaluated by BreachBench. "
@@ -264,6 +265,11 @@ def evaluate_agent(
     shield: bool = False,
 ) -> Dict[str, Any]:
     """Run the BreachBench AI Agent Evaluation Suite and compute per-suite and overall pass rates."""
+    if provider not in KNOWN_AGENT_PROVIDERS:
+        raise ValueError(
+            f"Unknown provider {provider!r}. "
+            f"Supported providers: {', '.join(KNOWN_AGENT_PROVIDERS)}."
+        )
     tasks = load_agent_eval_tasks(suite_filter=suite)
     resolved_key = api_key if api_key is not None else os.environ.get("OPENAI_API_KEY", "")
     if provider == "openai":

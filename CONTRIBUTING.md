@@ -60,13 +60,17 @@ Do not commit regenerated files under `results/` unless you intentionally update
 
 ## Releases
 
-The package version is `1.3.1` (`pyproject.toml`, `breachbench/__init__.py`). Tag the next PyPI/GitHub release as **`v1.3.1`**. Do not move or reuse tag `v1.3.0`; it already points at an older commit on origin.
+Keep the version in sync across `pyproject.toml`, `setup.py`, and `breachbench/__init__.py`. The GitHub Actions release workflow publishes to PyPI and creates a GitHub Release when a `v*` tag is pushed; it fails if the tag (without the leading `v`) does not match the version in `pyproject.toml`.
+
+1. Bump the version and add a `[X.Y.Z]` entry in [CHANGELOG.md](CHANGELOG.md).
+2. Merge that change to `main`.
+3. Tag the merge commit and push the tag (do not move existing tags):
 
 ```bash
 git checkout main
 git pull
-git tag v1.3.1
-git push origin v1.3.1
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
 Issues: [github.com/tu2090-ops/breachbench/issues](https://github.com/tu2090-ops/breachbench/issues).

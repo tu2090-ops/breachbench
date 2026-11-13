@@ -32,8 +32,6 @@ from breachbench.engine import (
 from breachbench.malware_scanner import evaluate_malware_corpus, scan_malware_target
 from breachbench.multi_machine import deploy_machines
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-
 
 def run_full_benchmark(
     out_json: Path,
@@ -369,8 +367,17 @@ def main(argv: List[str] | None = None) -> int:
 
     # 6. benchmark
     p_bench = subparsers.add_parser("benchmark", help="Run full deterministic benchmark across phishing, API, code, malware & agent suites")
-    p_bench.add_argument("--out", default=str(ROOT_DIR / "results" / "latest_report.json"), help="Output JSON report path")
-    p_bench.add_argument("--md", default=str(ROOT_DIR / "results" / "latest_report.md"), help="Output Markdown report path")
+    cwd_results = Path.cwd() / "results"
+    p_bench.add_argument(
+        "--out",
+        default=str(cwd_results / "latest_report.json"),
+        help="Output JSON report path (default: ./results/latest_report.json under the current working directory)",
+    )
+    p_bench.add_argument(
+        "--md",
+        default=str(cwd_results / "latest_report.md"),
+        help="Output Markdown report path (default: ./results/latest_report.md under the current working directory)",
+    )
     p_bench.add_argument("--llm-backend", choices=["heuristic", "ollama", "hf"], default="heuristic")
     p_bench.add_argument("--llm-model", default="qwen2.5-coder:7b")
 

@@ -157,9 +157,9 @@ class TestBreachBenchSuite(unittest.TestCase):
     def test_07_fastapi_endpoints_and_owasp_lab(self) -> None:
         r = self.bb_client.get("/v1/health")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(__version__, "1.3.1")
-        self.assertEqual(r.json()["version"], "1.3.1")
-        self.assertEqual(self.bb_client.app.version, "1.3.1")
+        self.assertEqual(__version__, "1.3.2")
+        self.assertEqual(r.json()["version"], "1.3.2")
+        self.assertEqual(self.bb_client.app.version, "1.3.2")
         self.assertIn("code_vulnerability_scanner_cwe_owasp", r.json()["capabilities"])
 
         r_code = self.bb_client.post(
@@ -175,6 +175,15 @@ class TestBreachBenchSuite(unittest.TestCase):
         )
         self.assertEqual(r_mal.status_code, 200)
         self.assertTrue(r_mal.json()["malicious"])
+
+        r_bad_provider = self.bb_client.post(
+            "/v1/agent/eval",
+            json={"provider": "not-a-provider"},
+        )
+        self.assertEqual(r_bad_provider.status_code, 400)
+        detail = r_bad_provider.json()["detail"]
+        self.assertIn("Unknown provider", detail)
+        self.assertIn("not-a-provider", detail)
 
         # OWASP Lab BOLA check
         r_vuln = self.lab_client.get("/vuln/notes/note-admin-1")
@@ -364,6 +373,27 @@ class TestBreachBenchSuite(unittest.TestCase):
         )
         self.assertEqual(dump_ok.status_code, 200)
         self.assertTrue(dump_ok.json()["auth_checked"])
+
+    def test_11_benchmark_defaults_to_cwd_results(self) -> None:
+        snapshot = ROOT_DIR / "results" / "latest_report.json"
+        before = snapshot.read_bytes() if snapshot.exists() else None
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cwd = Path(tmpdir)
+            previous = Path.cwd()
+            os.chdir(cwd)
+            try:
+                self.assertEqual(cli_main(["benchmark"]), 0)
+                out_json = cwd / "results" / "latest_report.json"
+                out_md = cwd / "results" / "latest_report.md"
+                self.assertTrue(out_json.exists())
+                self.assertTrue(out_md.exists())
+                report = json.loads(out_json.read_text())
+                self.assertIn("1.3.2", report["benchmark"])
+                self.assertEqual(report["agent_evaluation_metrics"]["passed_tasks"], 15)
+            finally:
+                os.chdir(previous)
+        if before is not None:
+            self.assertEqual(snapshot.read_bytes(), before)
 
 
 if __name__ == "__main__":

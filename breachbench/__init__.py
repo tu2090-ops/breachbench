@@ -3,5 +3,5 @@ BreachBench — Open-Source Security Evaluation Suite, Guardrail Shield & Static
 for AI Agents, Code Vulnerabilities, Malware Lures, Phishing, and OWASP API Top 10.
 """
 
-__version__ = "1.3.1"
+__version__ = "1.3.2"
 __author__ = "Tanushree Umathe"
