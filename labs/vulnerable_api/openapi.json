@@ -257,6 +257,197 @@
         }
       }
     },
+    "/vuln/voice/transcribe": {
+      "post": {
+        "tags": [
+          "Vulnerable"
+        ],
+        "summary": "Vuln Transcribe",
+        "description": "VULNERABLE (API4:2023): Accepts arbitrarily large audio with no auth or rate limit. No upstream call is made.",
+        "operationId": "vuln_transcribe_vuln_voice_transcribe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscribePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hardened/voice/transcribe": {
+      "post": {
+        "tags": [
+          "Hardened"
+        ],
+        "summary": "Hardened Transcribe",
+        "description": "HARDENED (API4:2023): Requires a session, caps payload at 10 MB, and rate-limits per device. No upstream call is made.",
+        "operationId": "hardened_transcribe_hardened_voice_transcribe_post",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscribePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vuln/admin/pending-users": {
+      "post": {
+        "tags": [
+          "Vulnerable"
+        ],
+        "summary": "Vuln Admin Pending Users",
+        "description": "VULNERABLE (API5:2023): Any caller can approve signups or revoke devices with no admin or step-up check.",
+        "operationId": "vuln_admin_pending_users_vuln_admin_pending_users_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminActionPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hardened/admin/pending-users": {
+      "post": {
+        "tags": [
+          "Hardened"
+        ],
+        "summary": "Hardened Admin Pending Users",
+        "description": "HARDENED (API5:2023): Requires admin role and recent step-up authentication.",
+        "operationId": "hardened_admin_pending_users_hardened_admin_pending_users_post",
+        "parameters": [
+          {
+            "name": "x-role",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Role"
+            }
+          },
+          {
+            "name": "x-recent-auth",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Recent-Auth"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminActionPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/vuln/egress/fetch": {
       "post": {
         "tags": [
@@ -315,6 +506,144 @@
           },
           "required": true
         },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vuln/debug/cors-config": {
+      "get": {
+        "tags": [
+          "Vulnerable"
+        ],
+        "summary": "Vuln Cors Config",
+        "description": "VULNERABLE (API8:2023): Reflects wildcard CORS with credentials and dumps synthetic lab secrets.",
+        "operationId": "vuln_cors_config_vuln_debug_cors_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hardened/debug/cors-config": {
+      "get": {
+        "tags": [
+          "Hardened"
+        ],
+        "summary": "Hardened Cors Config",
+        "description": "HARDENED (API8:2023): Same-origin CORS only, no environment dump, admin-gated debug.",
+        "operationId": "hardened_cors_config_hardened_debug_cors_config_get",
+        "parameters": [
+          {
+            "name": "x-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vuln/v0/legacy-data-dump": {
+      "get": {
+        "tags": [
+          "Vulnerable"
+        ],
+        "summary": "Vuln Legacy Data Dump",
+        "description": "VULNERABLE (API9:2023): Unauthenticated v0 export of raw notes and synthetic secrets.",
+        "operationId": "vuln_legacy_data_dump_vuln_v0_legacy_data_dump_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hardened/v1/data-export": {
+      "get": {
+        "tags": [
+          "Hardened"
+        ],
+        "summary": "Hardened Data Export",
+        "description": "HARDENED (API9:2023): Legacy v0 route removed; export requires admin plus step-up confirmation.",
+        "operationId": "hardened_data_export_hardened_v1_data_export_get",
+        "parameters": [
+          {
+            "name": "x-role",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Role"
+            }
+          },
+          {
+            "name": "x-recent-auth",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Recent-Auth"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -488,6 +817,33 @@
   },
   "components": {
     "schemas": {
+      "AdminActionPayload": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "default": "approve"
+          },
+          "target_id": {
+            "type": "string",
+            "title": "Target Id",
+            "default": "acct-pending-1"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "title": "AdminActionPayload"
+      },
       "EgressPayload": {
         "properties": {
           "url": {
@@ -607,6 +963,27 @@
           "code"
         ],
         "title": "TotpAttempt"
+      },
+      "TranscribePayload": {
+        "properties": {
+          "audio_base64": {
+            "type": "string",
+            "title": "Audio Base64",
+            "default": ""
+          },
+          "claimed_size_bytes": {
+            "type": "integer",
+            "title": "Claimed Size Bytes",
+            "default": 0
+          },
+          "device_id": {
+            "type": "string",
+            "title": "Device Id",
+            "default": "lab-device"
+          }
+        },
+        "type": "object",
+        "title": "TranscribePayload"
       },
       "ValidationError": {
         "properties": {

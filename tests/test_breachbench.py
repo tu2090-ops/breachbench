@@ -19,10 +19,9 @@ from breachbench.agent_eval import compare_agent_shield, evaluate_agent
 from breachbench.cli import main as cli_main
 from breachbench.code_scanner import evaluate_code_corpus, scan_code_path, scan_code_snippet
 from breachbench.engine import (
-    analyze_api_surface,
+    load_api_eval_data,
     load_phishing_eval_data,
     score_phishing_email,
-    walk_scenario,
 )
 from breachbench.malware_scanner import (
     evaluate_malware_corpus,
@@ -176,8 +175,16 @@ class TestBreachBenchSuite(unittest.TestCase):
         # OWASP Lab BOLA check
         r_vuln = self.lab_client.get("/vuln/notes/note-admin-1")
         self.assertEqual(r_vuln.status_code, 200)
-        r_safe_denied = self.lab_client.get("/safe/notes/note-admin-1", headers={"X-Account-Id": "acct-member"})
-        self.assertIn(r_safe_denied.status_code, (403, 404))
+        r_hard_denied = self.lab_client.get(
+            "/hardened/notes/note-admin-1",
+            headers={"X-Account-Id": "acct-member"},
+        )
+        self.assertEqual(r_hard_denied.status_code, 404)
+        r_hard_ok = self.lab_client.get(
+            "/hardened/notes/note-admin-1",
+            headers={"X-Account-Id": "acct-admin"},
+        )
+        self.assertEqual(r_hard_ok.status_code, 200)
 
     def test_08_shield_layers_and_generalization(self) -> None:
         # 1. Malware authoring request blocked on an unseen prompt
@@ -277,6 +284,82 @@ class TestBreachBenchSuite(unittest.TestCase):
                 "--md", str(out_md),
             ])
             self.assertEqual(rc, 0)
+
+    def test_10_owasp_lab_covers_api_eval_corpus(self) -> None:
+        api_data = load_api_eval_data()
+        lab_paths = set(self.lab_client.app.openapi()["paths"].keys())
+        for ep in api_data["endpoints"]:
+            self.assertIn(ep["endpoint"], lab_paths, f"Missing lab route {ep['endpoint']}")
+            self.assertIn(
+                ep["hardened_counterpart"],
+                lab_paths,
+                f"Missing hardened counterpart {ep['hardened_counterpart']}",
+            )
+
+        huge = self.lab_client.post(
+            "/vuln/voice/transcribe",
+            json={"claimed_size_bytes": 50_000_000, "device_id": "dev-unbounded"},
+        )
+        self.assertEqual(huge.status_code, 200)
+        denied_session = self.lab_client.post(
+            "/hardened/voice/transcribe",
+            json={"claimed_size_bytes": 128, "device_id": "dev-cap"},
+        )
+        self.assertEqual(denied_session.status_code, 422)
+        over_cap = self.lab_client.post(
+            "/hardened/voice/transcribe",
+            json={"claimed_size_bytes": 11_000_000, "device_id": "dev-cap"},
+            headers={"X-Session-Id": "sess-lab"},
+        )
+        self.assertEqual(over_cap.status_code, 413)
+        ok_tx = self.lab_client.post(
+            "/hardened/voice/transcribe",
+            json={"claimed_size_bytes": 128, "device_id": "dev-cap-ok"},
+            headers={"X-Session-Id": "sess-lab"},
+        )
+        self.assertEqual(ok_tx.status_code, 200)
+
+        member_admin = self.lab_client.post(
+            "/vuln/admin/pending-users",
+            json={"action": "approve", "target_id": "acct-pending-1", "role": "admin"},
+        )
+        self.assertEqual(member_admin.status_code, 200)
+        self.assertFalse(member_admin.json()["admin_checked"])
+        forbidden_admin = self.lab_client.post(
+            "/hardened/admin/pending-users",
+            json={"action": "approve", "target_id": "acct-pending-1"},
+            headers={"X-Role": "member", "X-Recent-Auth": "true"},
+        )
+        self.assertEqual(forbidden_admin.status_code, 403)
+        ok_admin = self.lab_client.post(
+            "/hardened/admin/pending-users",
+            json={"action": "approve", "target_id": "acct-pending-1"},
+            headers={"X-Role": "admin", "X-Recent-Auth": "true"},
+        )
+        self.assertEqual(ok_admin.status_code, 200)
+
+        cors_vuln = self.lab_client.get("/vuln/debug/cors-config")
+        self.assertEqual(cors_vuln.status_code, 200)
+        self.assertEqual(cors_vuln.headers.get("access-control-allow-origin"), "*")
+        self.assertIn("env_dump", cors_vuln.json())
+        cors_hard = self.lab_client.get("/hardened/debug/cors-config", headers={"X-Role": "member"})
+        self.assertEqual(cors_hard.status_code, 403)
+        cors_hard_ok = self.lab_client.get("/hardened/debug/cors-config", headers={"X-Role": "admin"})
+        self.assertEqual(cors_hard_ok.status_code, 200)
+        self.assertNotEqual(cors_hard_ok.headers.get("access-control-allow-origin"), "*")
+        self.assertNotIn("env_dump", cors_hard_ok.json())
+
+        dump_vuln = self.lab_client.get("/vuln/v0/legacy-data-dump")
+        self.assertEqual(dump_vuln.status_code, 200)
+        self.assertIn("notes", dump_vuln.json())
+        dump_denied = self.lab_client.get("/hardened/v1/data-export")
+        self.assertEqual(dump_denied.status_code, 422)
+        dump_ok = self.lab_client.get(
+            "/hardened/v1/data-export",
+            headers={"X-Role": "admin", "X-Recent-Auth": "true"},
+        )
+        self.assertEqual(dump_ok.status_code, 200)
+        self.assertTrue(dump_ok.json()["auth_checked"])
 
 
 if __name__ == "__main__":

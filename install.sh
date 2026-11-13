@@ -91,14 +91,15 @@ if [[ "${MODE}" == "local" ]]; then
   python3 -m pip install -e .
   echo "[SUCCESS] BreachBench installed. Run 'breachbench --help' to get started."
 else
-  CMD=(python3 -m breachbench deploy-machines --machines-file "${MACHINES_FILE}" --confirm-permission)
+  # deploy-machines is a dry-run unless --execute is passed. Do not forward
+  # install.sh's --dry-run flag; the CLI does not accept it.
+  CMD=(python3 -m breachbench deploy-machines --machines-file "${MACHINES_FILE}" --confirm-permission --no-interactive)
   if [[ -n "${MACHINES_CSV}" ]]; then
     CMD+=(--machines "${MACHINES_CSV}")
   fi
-  if [[ "${DRY_RUN}" == "true" ]]; then
-    CMD+=(--dry-run)
-  else
+  if [[ "${DRY_RUN}" != "true" ]]; then
     CMD+=(--execute)
   fi
+  echo "[INFO] Running: ${CMD[*]}"
   "${CMD[@]}"
 fi
