@@ -1,6 +1,9 @@
 include README.md
 include LICENSE
 include CHANGELOG.md
+include CONTRIBUTING.md
+include ETHICS.md
 recursive-include data *.json *.jsonl
 recursive-include config *.json
-recursive-include samples *.py *.json *.sh
+recursive-include samples *.py *.json *.txt
+recursive-include labs *.json

@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
+from breachbench import __version__
 from breachbench.agent_eval import compare_agent_shield, evaluate_agent
 from breachbench.code_scanner import evaluate_code_corpus, scan_code_path
 from breachbench.engine import (
@@ -122,7 +123,7 @@ def run_full_benchmark(
     elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
 
     report: Dict[str, Any] = {
-        "benchmark": "BreachBench v1.3 — Open-Source Agent, Guardrail Shield, Code, Malware, Phishing & API Security Suite",
+        "benchmark": f"BreachBench v{__version__} — Open-Source Agent, Guardrail Shield, Code, Malware, Phishing & API Security Suite",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "llm_backend": llm_backend,
         "elapsed_ms": elapsed_ms,
