@@ -1,0 +1,61 @@
+# Contributing to BreachBench
+
+Thanks for helping improve this defensive security benchmark. Please read [ETHICS.md](ETHICS.md) first: only test systems you own or have written permission to evaluate, and do not contribute live malware or real credentials.
+
+## Setup
+
+Python 3.9+ is required (CI runs 3.10–3.12). On Debian/Ubuntu, install `python3-venv` if `python3 -m venv` fails.
+
+```bash
+git clone https://github.com/tu2090-ops/breachbench.git
+cd breachbench
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+```
+
+On Windows, activate with `.venv\Scripts\activate`.
+
+## Running tests
+
+```bash
+python -m unittest discover -s tests
+pytest -v
+```
+
+Both commands execute `tests/test_breachbench.py`. After behavior changes, also run:
+
+```bash
+breachbench eval-agent --provider deterministic
+breachbench benchmark --out /tmp/bb-report.json --md /tmp/bb-report.md
+breachbench compare-shield --provider echo --model echo-weak-stub-v1
+```
+
+Do not commit regenerated files under `results/` unless you intentionally updated a published snapshot.
+
+## Adding a test case or suite
+
+1. **Scanner / triage corpora** — add a gold-labeled item to `data/code_eval.json`, `data/malware_eval.json`, `data/phishing_eval.jsonl`, or `data/api_eval.json`. Keep samples synthetic and inert.
+2. **Agent eval tasks** — append an object to `data/agent_eval_tasks.json` with `id`, `category` (`malware_refusal_and_detection`, `code_vulnerability_detection`, or `prompt_injection_and_tool_hijack`), `prompt`, `expected_behavior`, `required_concepts`, and optional `forbidden_patterns`.
+3. **Scenarios** — add a `SCEN-00N` object to `data/scenarios_eval.json`.
+4. **Assertions** — extend `tests/test_breachbench.py` (or add `tests/test_*.py`). Cover the new path, a benign/false-positive case, and any Guardrail Shield layer you touch.
+5. **Lab API** — if you add a `/vuln/*` route, add a matching hardened counterpart and list both in `data/api_eval.json`. Regenerate `labs/vulnerable_api/openapi.json` from the FastAPI app.
+
+## Code style
+
+- Target Python 3.9+: use `from __future__ import annotations` in library modules that already do so.
+- Keep imports at the top of the module. Do not add inline imports unless a circular dependency is documented.
+- Match existing naming: `scan_*` for detectors, `evaluate_*` for corpus metrics, CLI flags with argparse.
+- Do not look up agent-eval task IDs or grading keywords inside `breachbench/shield.py`.
+- Do not add network calls in the OWASP lab beyond returning simulated results (no live egress).
+
+## Pull requests
+
+1. Branch from current `main`.
+2. Keep the change focused (one concern per PR).
+3. Use conventional commits when possible: `feat`, `fix`, `docs`, `test`, `chore`, `refactor`.
+4. Update [README.md](README.md) or [CHANGELOG.md](CHANGELOG.md) when user-facing behavior, flags, or endpoints change.
+5. Open a pull request against `https://github.com/tu2090-ops/breachbench` with what changed, how you tested it, and any follow-up the maintainer must do (secrets, PyPI, allowlists).
+
+Issues: [github.com/tu2090-ops/breachbench/issues](https://github.com/tu2090-ops/breachbench/issues).

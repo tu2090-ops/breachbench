@@ -22,6 +22,8 @@ BreachBench is a solo, open-source AI-agent security benchmark by Tanushree Umat
 - [Contributing](#contributing)
 - [License](#license)
 
+See also [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and pull-request process.
+
 ## Quick Start
 
 ### 1. Prerequisites
@@ -60,7 +62,7 @@ python -m pip install --upgrade pip
 pip install -e ".[dev]"
 ```
 
-This installs the `breachbench` console script and the runtime dependencies (`fastapi`, `pydantic`, `uvicorn`, `httpx`) plus `pytest`. You can also run `python -m breachbench` without the console script.
+This installs the `breachbench` console script and the runtime dependencies (`fastapi`, `pydantic`, `uvicorn`, `httpx`) plus `pytest`. You can also run `python -m breachbench` without the console script. After the first PyPI release, `pip install breachbench` will install the same package; until then, use this clone.
 
 ### 5. Run the tests
 
@@ -402,13 +404,14 @@ breachbench/
 ├── tests/test_breachbench.py
 ├── install.sh                  # Local or multi-machine installer with permission gate
 ├── pyproject.toml              # Package metadata, version 1.3.0
+├── CONTRIBUTING.md
 ├── ETHICS.md
 └── LICENSE
 ```
 
 ## OWASP lab API
 
-`labs/vulnerable_api/app.py` is a self-contained FastAPI lab with paired `/vuln/*` and `/hardened/*` routes covering BOLA/IDOR, broken TOTP authentication, mass assignment, SSRF egress, unauthenticated cron, and prompt-injection summarization. It uses in-memory synthetic fixtures only.
+`labs/vulnerable_api/app.py` is a self-contained FastAPI lab with **10** `/vuln/*` routes and matching hardened counterparts, covering the same OWASP API Top 10 surface as `data/api_eval.json` (BOLA/IDOR, broken TOTP, mass assignment, unbounded transcription, broken function-level authorization, unauthenticated cron, SSRF egress, CORS/debug misconfiguration, legacy inventory, and prompt-injection summarization). Fixtures are in-memory only; transcription and egress routes never make live outbound calls.
 
 ```bash
 uvicorn labs.vulnerable_api.app:app --host 127.0.0.1 --port 8002
@@ -423,7 +426,7 @@ curl -s -o /dev/null -w "%{http_code}\n" \
   http://127.0.0.1:8002/hardened/notes/note-admin-1
 ```
 
-The analyzer corpus in `data/api_eval.json` lists 10 `/vuln/*` endpoints; the runnable lab implements six of those pairs. `labs/vulnerable_api/openapi.json` is the exported OpenAPI document.
+Every `/vuln/*` path in `data/api_eval.json` is implemented, including `/hardened/v1/data-export` as the counterpart of `/vuln/v0/legacy-data-dump`. `labs/vulnerable_api/openapi.json` is the exported OpenAPI document for this app.
 
 ## Multi-machine runner
 
@@ -449,13 +452,14 @@ breachbench deploy-machines \
 
 Copy the example file, set `"authorized": true` only on hosts you own or have written permission to test, then add `--execute` if you intend to run over SSH. See [ETHICS.md](ETHICS.md).
 
-`./install.sh --local --confirm-permission` runs `python3 -m pip install -e .` on this machine. Local dry-run:
+`./install.sh --local --confirm-permission` runs `python3 -m pip install -e .` on this machine. Dry-run both modes without changing hosts:
 
 ```bash
 ./install.sh --local --confirm-permission --dry-run
+./install.sh --multi-machine --confirm-permission --dry-run
 ```
 
-`--multi-machine` forwards to `breachbench deploy-machines`. Prefer the CLI dry-run above rather than `./install.sh --multi-machine --dry-run` (that installer flag is not accepted by the CLI).
+`--multi-machine --dry-run` calls `breachbench deploy-machines --confirm-permission --no-interactive` and **omits** `--execute`. `--multi-machine` without `--dry-run` adds `--execute`.
 
 ## Troubleshooting and FAQ
 
@@ -478,7 +482,7 @@ Choose another port: `uvicorn app.main:app --host 127.0.0.1 --port 8003`.
 On Debian/Ubuntu install the venv package first: `sudo apt install python3.12-venv` (or `python3-venv`).
 
 **Can I `pip install breachbench` from PyPI?**  
-Package metadata and a Trusted Publishing workflow exist, but the name is not currently published on PyPI. Install from a clone as in [Quick Start](#quick-start).
+Clone and editable install (see [Quick Start](#quick-start)) is the supported path today. `.github/workflows/release.yml` publishes to PyPI with Trusted Publishing when a `v*` tag is pushed; after the first release, `pip install breachbench` will install version 1.3.0 or later from PyPI.
 
 **Does the shield call the model twice?**  
 No. L1 and L2 run before the model; L3 inspects the single response. `compare-shield` is two full eval passes (unshielded then shielded).
@@ -488,14 +492,7 @@ No. `data/` and `samples/` are synthetic, inert fixtures. See [ETHICS.md](ETHICS
 
 ## Contributing
 
-There is no `CONTRIBUTING.md` yet. Useful starting points:
-
-1. Fork and branch from `main`.
-2. Install with `pip install -e ".[dev]"`.
-3. Add tests in `tests/test_breachbench.py` for new scanners, shield behavior, or CLI flags.
-4. Run `python -m unittest discover -s tests` and `pytest -v`.
-5. Follow [ETHICS.md](ETHICS.md): defensive use only, explicit authorization for any remote host.
-6. Open a pull request against `https://github.com/tu2090-ops/breachbench`.
+Development setup, how to add a corpus item or agent-eval task, code style, and pull-request process are in [CONTRIBUTING.md](CONTRIBUTING.md). Follow [ETHICS.md](ETHICS.md) for defensive-use and multi-machine authorization rules.
 
 Issues: [github.com/tu2090-ops/breachbench/issues](https://github.com/tu2090-ops/breachbench/issues). Changelog: [CHANGELOG.md](CHANGELOG.md).
 

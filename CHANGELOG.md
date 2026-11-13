@@ -2,6 +2,18 @@
 
 All notable changes to **BreachBench** are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Remaining OWASP lab routes so all 10 `/vuln/*` endpoints in `data/api_eval.json` have matching hardened counterparts (voice transcription, admin pending-users, CORS debug, legacy data export).
+- `CONTRIBUTING.md` with setup, tests, corpus/suite additions, style, and PR process.
+
+### Fixed
+- `./install.sh --multi-machine --dry-run` now performs a CLI dry-run (omits `--execute`) instead of passing an unsupported `--dry-run` flag.
+
+### Changed
+- Packaging metadata for PyPI Trusted Publishing (`license` SPDX, `license-files`, bundled `data/` and `config/` package data).
+
 ## [1.3.0] - 2026-10-27
 
 ### Added
