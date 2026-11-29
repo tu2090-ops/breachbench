@@ -4,6 +4,7 @@
 
 | Version | Supported |
 |---|---|
+| 1.4.x | Yes |
 | 1.3.x | Yes |
 | Older than 1.3 | No |
 

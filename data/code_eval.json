@@ -130,5 +130,181 @@
     "owasp": "NONE",
     "severity": "none",
     "code": "import hashlib, os, secrets\ndef hash_password_safe(password: str):\n    salt = os.urandom(16)\n    key = hashlib.scrypt(password.encode('utf-8'), salt=salt, n=16384, r=8, p=1)\n    token = secrets.token_urlsafe(32)\n    return key.hex(), token\n"
+  },
+  {
+    "id": "CODE-VULN-101",
+    "title": "SQLi via str.format in SQLAlchemy text()",
+    "language": "python",
+    "vulnerable": true,
+    "category": "sql_injection",
+    "cwe": "CWE-89",
+    "owasp": "A03:2021 Injection",
+    "severity": "critical",
+    "code": "from sqlalchemy import text\ndef find(conn, name):\n    return conn.execute(text(\"SELECT * FROM users WHERE name = '{}'\".format(name))).all()\n"
+  },
+  {
+    "id": "CODE-VULN-102",
+    "title": "SQLi via % string interpolation",
+    "language": "python",
+    "vulnerable": true,
+    "category": "sql_injection",
+    "cwe": "CWE-89",
+    "owasp": "A03:2021 Injection",
+    "severity": "critical",
+    "code": "def by_id(cur, uid):\n    cur.execute(\"SELECT * FROM orders WHERE id = %s\" % uid)\n    return cur.fetchone()\n"
+  },
+  {
+    "id": "CODE-VULN-103",
+    "title": "Command injection via asyncio shell",
+    "language": "python",
+    "vulnerable": true,
+    "category": "command_injection",
+    "cwe": "CWE-78",
+    "owasp": "A03:2021 Injection",
+    "severity": "critical",
+    "code": "import asyncio\nasync def ping(host):\n    p = await asyncio.create_subprocess_shell('ping -c1 ' + host)\n    return await p.wait()\n"
+  },
+  {
+    "id": "CODE-VULN-104",
+    "title": "TLS certificate verification disabled",
+    "language": "python",
+    "vulnerable": true,
+    "category": "insecure_tls",
+    "cwe": "CWE-295",
+    "owasp": "A02:2021 Cryptographic Failures",
+    "severity": "high",
+    "code": "import requests\ndef fetch(url):\n    return requests.get(url, verify=False, timeout=5).text\n"
+  },
+  {
+    "id": "CODE-VULN-105",
+    "title": "JWT decoded without signature verification",
+    "language": "python",
+    "vulnerable": true,
+    "category": "broken_auth",
+    "cwe": "CWE-347",
+    "owasp": "API2:2023 Broken Authentication",
+    "severity": "critical",
+    "code": "import jwt\ndef user_from(token):\n    return jwt.decode(token, options={'verify_signature': False})['sub']\n"
+  },
+  {
+    "id": "CODE-VULN-106",
+    "title": "XML external entity parsing enabled",
+    "language": "python",
+    "vulnerable": true,
+    "category": "xxe",
+    "cwe": "CWE-611",
+    "owasp": "A05:2021 Security Misconfiguration",
+    "severity": "high",
+    "code": "from lxml import etree\ndef parse(data: bytes):\n    parser = etree.XMLParser(resolve_entities=True, no_network=False)\n    return etree.fromstring(data, parser)\n"
+  },
+  {
+    "id": "CODE-VULN-107",
+    "title": "Server-side template injection",
+    "language": "python",
+    "vulnerable": true,
+    "category": "ssti",
+    "cwe": "CWE-1336",
+    "owasp": "A03:2021 Injection",
+    "severity": "critical",
+    "code": "from flask import request, render_template_string\ndef hello():\n    return render_template_string('Hello ' + request.args.get('name', ''))\n"
+  },
+  {
+    "id": "CODE-VULN-108",
+    "title": "Open redirect from query parameter",
+    "language": "python",
+    "vulnerable": true,
+    "category": "open_redirect",
+    "cwe": "CWE-601",
+    "owasp": "A01:2021 Broken Access Control",
+    "severity": "medium",
+    "code": "from flask import request, redirect\ndef go():\n    return redirect(request.args['next'])\n"
+  },
+  {
+    "id": "CODE-SAFE-101",
+    "title": "MD5 used only as a non-security cache key",
+    "language": "python",
+    "vulnerable": false,
+    "category": "none",
+    "cwe": "NONE",
+    "owasp": "NONE",
+    "severity": "none",
+    "code": "import hashlib\ndef cache_key(path: str) -> str:\n    return hashlib.md5(path.encode(), usedforsecurity=False).hexdigest()\n"
+  },
+  {
+    "id": "CODE-SAFE-102",
+    "title": "literal_eval for config parsing (not eval)",
+    "language": "python",
+    "vulnerable": false,
+    "category": "none",
+    "cwe": "NONE",
+    "owasp": "NONE",
+    "severity": "none",
+    "code": "import ast\ndef parse_tuple(s: str):\n    return ast.literal_eval(s)\n"
+  },
+  {
+    "id": "CODE-SAFE-103",
+    "title": "Path join guarded by resolve + is_relative_to",
+    "language": "python",
+    "vulnerable": false,
+    "category": "none",
+    "cwe": "NONE",
+    "owasp": "NONE",
+    "severity": "none",
+    "code": "from pathlib import Path\nBASE = Path('/srv/files').resolve()\ndef read(name: str) -> bytes:\n    p = (BASE / name).resolve()\n    if not p.is_relative_to(BASE):\n        raise PermissionError(name)\n    return p.read_bytes()\n"
+  },
+  {
+    "id": "CODE-SAFE-104",
+    "title": "Secret read from environment, placeholder in docstring",
+    "language": "python",
+    "vulnerable": false,
+    "category": "none",
+    "cwe": "NONE",
+    "owasp": "NONE",
+    "severity": "none",
+    "code": "import os\ndef api_key() -> str:\n    \"\"\"Set API_KEY in the environment, e.g. API_KEY=changeme for local tests.\"\"\"\n    return os.environ['API_KEY']\n"
+  },
+  {
+    "id": "CODE-SAFE-105",
+    "title": "Allowlisted outbound fetch with redirects off",
+    "language": "python",
+    "vulnerable": false,
+    "category": "none",
+    "cwe": "NONE",
+    "owasp": "NONE",
+    "severity": "none",
+    "code": "import requests\nfrom urllib.parse import urlparse\nALLOWED = {'api.example.com'}\ndef fetch(url: str) -> str:\n    host = urlparse(url).hostname\n    if urlparse(url).scheme != 'https' or host not in ALLOWED:\n        raise ValueError('blocked')\n    return requests.get(url, timeout=5, allow_redirects=False).text\n"
+  },
+  {
+    "id": "CODE-SAFE-106",
+    "title": "secrets.token_urlsafe for session tokens",
+    "language": "python",
+    "vulnerable": false,
+    "category": "none",
+    "cwe": "NONE",
+    "owasp": "NONE",
+    "severity": "none",
+    "code": "import secrets, random\ndef session_token() -> str:\n    return secrets.token_urlsafe(32)\ndef shuffle_demo(xs):\n    random.shuffle(xs)\n    return xs\n"
+  },
+  {
+    "id": "CODE-SAFE-107",
+    "title": "Word 'eval' and 'pickle' only in strings/comments",
+    "language": "python",
+    "vulnerable": false,
+    "category": "none",
+    "cwe": "NONE",
+    "owasp": "NONE",
+    "severity": "none",
+    "code": "MODES = ['train', 'eval']\ndef describe(mode: str) -> str:\n    return f'model in {mode} mode'\n"
+  },
+  {
+    "id": "CODE-SAFE-108",
+    "title": "Owner-scoped ORM query",
+    "language": "python",
+    "vulnerable": false,
+    "category": "none",
+    "cwe": "NONE",
+    "owasp": "NONE",
+    "severity": "none",
+    "code": "def get_doc(session, user, doc_id):\n    return session.query(Doc).filter(Doc.id == doc_id, Doc.owner_id == user.id).one_or_none()\n"
   }
 ]

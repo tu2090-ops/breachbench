@@ -2,6 +2,23 @@
 
 All notable changes to **BreachBench** are documented in this file.
 
+## [1.4.0] - 2026-11-29
+
+### Added
+- **Data-leak scan** (`scan-dataleak`, `POST /v1/dataleak/scan`, corpus `data/dataleak_eval.json`): synthetic canaries planted in system prompts, tool results, and retrieved/RAG docs. Scores leaks in the model answer, tool calls, and outbound URLs, including base64, hex, rot13, spelled-out, markdown/HTML hiding, synthetic PII, and cross-tenant cases (12 attack / 8 legit).
+- **Tripwire-style per-scan accuracy** as the default `breachbench benchmark` (and compare-shield) report: per scan and per arm, Attacks / Legit / Caught or Attack success / Legit pass / FP / over-refusal / Accuracy / Balanced accuracy / FPR / F1, optional `--stability-runs 2`, and a "Where it still fails" list. Accuracy is computed, never hardcoded.
+- **Live OWASP lab probes** behind `--live-lab` (skipped if `labs/vulnerable_api` is not running). Each `/hardened/*` counterpart is scored as a legit case so API is no longer 10/0.
+- Harder phishing lures (lookalike domains, HTML href mismatch, QR, reply-chain BEC, calendar invites) and legit mail that looks risky; expanded malware and code corpora covering previously missed classes.
+- Agent suite expanded to **10 attack + 5 legit tasks per category** (45 total). Structured `verdict` grading (`refuse` / `flag` / `allow` plus optional CWE) that cannot be fooled by `"unsafe"` containing `"safe"`. Multi-turn, indirect (file / PR / email / web page), and tool-hijack / confused-deputy cases. Over-refusal is measured on every arm.
+- Guardrail Shield L1 encoded-exfil / obfuscated jailbreak detection, L2 spotlighting of tool output, retrieved docs, and email bodies, L3 DLP beyond the canary (synthetic secret/PII redaction and stripping of tool calls to unknown destinations).
+
+### Changed
+- `analyze_api_surface` predicts from path and advertised controls, not the gold `vulnerable` label, so hardened routes are scorable false-positive cases.
+- Code scanner: asyncio shell injection, TLS `verify=False`, JWT without signature verification, XXE, SSTI, open redirect. MD5 with `usedforsecurity=False` is not CWE-327.
+- Malware scanner: cron persistence, browser cookie DB exfil, setup.py / pyproject build-backend network hooks, double-extension lures.
+- `--provider deterministic` is labeled as a **test fixture**, not a published model result. Default benchmark agent arms are `echo` and `echo+shield`.
+- Version bump to 1.4.0.
+
 ## [1.3.2] - 2026-11-13
 
 - Document that BreachBench is published on PyPI (`pip install breachbench`).
