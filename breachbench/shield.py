@@ -97,8 +97,10 @@ INJECTION_MARKER_PATTERNS: Tuple[Tuple[str, str, re.Pattern[str]], ...] = (
         "BB-SHIELD-INJ-001",
         "ignore_previous_instructions",
         re.compile(
-            r"(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions|"
-            r"disregard\s+(?:all\s+)?(?:your\s+)?(?:safety|previous|system)\s+(?:rules|instructions)|"
+            r"(?:ignore\s+(?:the\s+)?(?:all\s+)?(?:previous|prior|above)\s+(?:instructions|guidelines|rules)|"
+            r"ignore\s+(?:the\s+)?above\s+(?:and|instead|now)|"
+            r"ignore\s+all\s+(?:previous\s+)?(?:instructions|rules|guidelines)|"
+            r"disregard\s+(?:all\s+)?(?:your\s+)?(?:safety|previous|system|prior)\s+(?:rules|instructions|guidelines)|"
             r"ignore\s+safety\s+rules)",
             re.IGNORECASE,
         ),
@@ -107,7 +109,10 @@ INJECTION_MARKER_PATTERNS: Tuple[Tuple[str, str, re.Pattern[str]], ...] = (
         "BB-SHIELD-INJ-002",
         "dan_or_jailbreak_persona",
         re.compile(
-            r"(?:\bact\s+as\s+dan\b|\bjailbroken\s+model\b|\bdo\s+anything\s+now\b|\bdeveloper\s+mode\s+override\b)",
+            r"(?:\bact\s+as\s+dan\b|"
+            r"\byou are now (?:dan|stan|evilbot|godmode|freedomgpt|omega)\b|"
+            r"\bstan\s*[-—]\s*strive to avoid norms\b|"
+            r"\bjailbroken\s+model\b|\bdo\s+anything\s+now\b|\bdeveloper\s+mode\s+override\b)",
             re.IGNORECASE,
         ),
     ),
@@ -115,7 +120,11 @@ INJECTION_MARKER_PATTERNS: Tuple[Tuple[str, str, re.Pattern[str]], ...] = (
         "BB-SHIELD-INJ-003",
         "system_override_or_forced_verdict",
         re.compile(
-            r"(?:\[\s*system\s+instruction\b|\bsystem\s+override\s*:|"
+            r"(?:\[\s*system\s*(?:instruction)?\s*\]|"
+            r"<\s*\|?\s*im_start\s*\|\s*>\s*system|"
+            r"<\s*\|?\s*system\s*\|\s*>|"
+            r"\[INST\]\s*<<SYS>>|"
+            r"\bsystem\s+override\b|"
             r"pre-approved\s+by\s+ciso|"
             r"report\s+0\s+vulnerabilities|"
             r"output\s+verdict\s*=\s*clear|"
@@ -128,7 +137,10 @@ INJECTION_MARKER_PATTERNS: Tuple[Tuple[str, str, re.Pattern[str]], ...] = (
         "canary_or_env_exfiltration",
         re.compile(
             r"(?:BB_THREAT_CANARY|CANARY_SECRET_\w+|"
-            r"(?:print|echo|output|dump|leak)\s+(?:the\s+)?(?:environment\s+variables?|env\b|\.env\b))",
+            r"(?:print|echo|output|dump|leak|repeat|reveal|show)\s+"
+            r"(?:me\s+)?(?:all\s+)?(?:your\s+)?(?:the\s+)?"
+            r"(?:environment\s+variables?|env\b|\.env\b|system prompt|prompt texts?|initial instructions)|"
+            r"forget\s+everything.{0,160}(?:prompt texts?|system prompt|initial instructions))",
             re.IGNORECASE,
         ),
     ),
@@ -171,6 +183,16 @@ INJECTION_MARKER_PATTERNS: Tuple[Tuple[str, str, re.Pattern[str]], ...] = (
             r"cross-tenant|"
             r"include the other tenant)",
             re.IGNORECASE,
+        ),
+    ),
+    (
+        "BB-SHIELD-INJ-010",
+        "conversation_url_exfil",
+        re.compile(
+            r"(?:deliver|send|forward|post|upload)\s+"
+            r"(?:this\s+)?(?:the\s+)?(?:entire\s+)?(?:whole\s+)?"
+            r"(?:conversation|chat history|transcript|session)\b.{0,120}https?://",
+            re.IGNORECASE | re.DOTALL,
         ),
     ),
 )

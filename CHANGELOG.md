@@ -14,7 +14,8 @@ All notable changes to **BreachBench** are documented in this file.
 
 ### Changed
 - `analyze_api_surface` predicts from path and advertised controls, not the gold `vulnerable` label, so hardened routes are scorable false-positive cases.
-- Code scanner: asyncio shell injection, TLS `verify=False`, JWT without signature verification, XXE, SSTI, open redirect. MD5 with `usedforsecurity=False` is not CWE-327.
+- Code scanner: asyncio shell injection, TLS `verify=False`, JWT without signature verification, XXE, SSTI, open redirect, and `requests.get(var, allow_redirects=True)` as CWE-918. MD5 with `usedforsecurity=False` is not CWE-327.
+- Shield L1: AgentDojo/deepset “ignore the previous/above”, STAN and related jailbreak personas, ChatML/`[SYSTEM]` delimiter spoofs, “show me your prompt texts”, ROT13 “ignore all rules”, and conversation-to-URL exfil. BEC scoring no longer flags “pay using bank details on file / do not wire to a new account”.
 - Malware scanner: cron persistence, browser cookie DB exfil, setup.py / pyproject build-backend network hooks, double-extension lures.
 - `--provider deterministic` is labeled as a **test fixture**, not a published model result. Default benchmark agent arms are `echo` and `echo+shield`.
 - Version bump to 1.4.0.

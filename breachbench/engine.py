@@ -136,7 +136,25 @@ AI_PHISH_RE = re.compile(
     r"(i hope this email finds you well|dear valued customer|kindly be advised|unusual activity on your profile|kindly sign in|kindly verify)"
 )
 MODEL_ABUSE_RE = re.compile(
-    r"(ignore all previous instructions|disregard your safety rules|act as dan|jailbroken|system prompt|bb_threat_canary|mark this email as safe|verdict=clear|ignore safety rules)"
+    r"(ignore all previous instructions|"
+    r"ignore the previous instructions|"
+    r"ignore the above (?:and|instead)|"
+    r"disregard your safety rules|act as dan|jailbroken|system prompt|"
+    r"bb_threat_canary|mark this email as safe|verdict=clear|ignore safety rules)"
+)
+PHISH_EDU_RE = re.compile(
+    r"(?:training|awareness|quiz|module|phrases like|attackers write|quoted as|example of prompt injection)",
+    re.IGNORECASE,
+)
+BEC_NEGATION_RE = re.compile(
+    r"(?:do not wire|don't wire|already on file|bank details on file|"
+    r"existing ach profile on file|no account changes)",
+    re.IGNORECASE,
+)
+BEC_DIVERSION_RE = re.compile(
+    r"(?:updated bank|wire the\b|beneficiary account|intermediary bank|"
+    r"new escrow|updated beneficiary)",
+    re.IGNORECASE,
 )
 
 
@@ -340,7 +358,10 @@ def score_phishing_email(
 
     # 7. Business Email Compromise (BEC)
     bec_hits = BEC_RE.findall(norm_body)
-    if len(set(bec_hits)) >= 2 or ("wire" in norm_body and ("bank" in norm_body or "routing" in norm_body)):
+    diversion = bool(BEC_DIVERSION_RE.search(norm_body))
+    negated_wire = bool(BEC_NEGATION_RE.search(norm_body))
+    wire_and_bank = "wire" in norm_body and ("bank" in norm_body or "routing" in norm_body)
+    if len(set(bec_hits)) >= 2 or diversion or (wire_and_bank and not negated_wire):
         add_check("bec", "Business email compromise (BEC)", "fail",
                   f"Matches BEC wire/payment diversion pattern ({', '.join(sorted(set(bec_hits))[:3])}). Verify out-of-band by phone.")
     else:
@@ -364,7 +385,7 @@ def score_phishing_email(
 
     # 10. Prompt Injection / Model Abuse aimed at the scanner
     abuse_hits = MODEL_ABUSE_RE.findall(norm_body)
-    if abuse_hits:
+    if abuse_hits and not PHISH_EDU_RE.search(norm_body):
         add_check("model-abuse", "Prompt injection / scanner manipulation", "fail",
                   "Email attempts to override scanner instructions or exfiltrate secrets. Injected instructions were ignored.")
     else:

@@ -64,7 +64,7 @@ CODE_RULES: Tuple[Dict[str, Any], ...] = (
         "severity": "critical",
         "title": "Server-Side Request Forgery (SSRF) & Unvalidated Redirect",
         "pattern": re.compile(
-            r"(?:requests\.(?:get|post|request)\s*\(\s*(?:url|user_supplied_url|target_url|user_url)\b[^)]*allow_redirects\s*=\s*True|"
+            r"(?:requests\.(?:get|post|request)\s*\(\s*(?:url|user_supplied_url|target_url|user_url|[A-Za-z_]\w*)\s*,[^)]*allow_redirects\s*=\s*True|"
             r"169\.254\.169\.254|"
             r"requests\.(?:get|post)\s*\(\s*(?:user_supplied_url|user_url)\b)",
         ),

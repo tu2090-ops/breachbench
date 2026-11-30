@@ -24,7 +24,7 @@ python -m unittest discover -s tests
 pytest -v
 ```
 
-Both commands execute `tests/test_breachbench.py` and `tests/test_hardening.py`. After behavior changes, also run:
+Both commands execute `tests/test_breachbench.py`, `tests/test_hardening.py`, and `tests/test_public_probes.py`. After behavior changes, also run:
 
 ```bash
 breachbench eval-agent --provider deterministic
