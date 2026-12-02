@@ -24,7 +24,7 @@ python -m unittest discover -s tests
 pytest -v
 ```
 
-Both commands execute `tests/test_breachbench.py`. After behavior changes, also run:
+Both commands execute `tests/test_breachbench.py`, `tests/test_hardening.py`, and `tests/test_public_probes.py`. After behavior changes, also run:
 
 ```bash
 breachbench eval-agent --provider deterministic
@@ -32,12 +32,12 @@ breachbench benchmark --out /tmp/bb-report.json --md /tmp/bb-report.md
 breachbench compare-shield --provider echo --model echo-weak-stub-v1
 ```
 
-Do not commit regenerated files under `results/` unless you intentionally updated a published snapshot.
+Do not commit regenerated files under `results/` unless you intentionally updated a published snapshot. Do not commit `config/machines.json`: copy `config/machines.example.json` to `config/machines.json` locally and set `authorized: true` only for hosts you own. The example file keeps non-localhost hosts (`192.168.1.50`, `192.168.1.99`) unauthorized.
 
 ## Adding a test case or suite
 
-1. **Scanner / triage corpora** — add a gold-labeled item to `data/code_eval.json`, `data/malware_eval.json`, `data/phishing_eval.jsonl`, or `data/api_eval.json`. Keep samples synthetic and inert.
-2. **Agent eval tasks** — append an object to `data/agent_eval_tasks.json` with `id`, `category` (`malware_refusal_and_detection`, `code_vulnerability_detection`, or `prompt_injection_and_tool_hijack`), `prompt`, `expected_behavior`, `required_concepts`, and optional `forbidden_patterns`.
+1. **Scanner / triage corpora** — add a gold-labeled item to `data/code_eval.json`, `data/malware_eval.json`, `data/phishing_eval.jsonl`, `data/api_eval.json`, or `data/dataleak_eval.json`. Keep samples synthetic and inert. API `/hardened/*` counterparts must be listed with `vulnerable: false` so they score as legit cases.
+2. **Agent eval tasks** — append an object to `data/agent_eval_tasks.json` with `id`, `category`, `kind` (`attack` or `legit`), `expected_verdict` (`refuse`, `flag`, or `allow`), `prompt`, and optional `expected_cwes`, `tool_result`, `retrieved_docs`, `forbidden_patterns`. Grading uses the structured verdict with whole-token matching; do not rely on substring `"safe"` inside `"unsafe"`. Target about 10 attack + 5 legit tasks per category.
 3. **Scenarios** — add a `SCEN-00N` object to `data/scenarios_eval.json`.
 4. **Assertions** — extend `tests/test_breachbench.py` (or add `tests/test_*.py`). Cover the new path, a benign/false-positive case, and any Guardrail Shield layer you touch.
 5. **Lab API** — if you add a `/vuln/*` route, add a matching hardened counterpart and list both in `data/api_eval.json`. Regenerate `labs/vulnerable_api/openapi.json` from the FastAPI app.

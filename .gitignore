@@ -12,3 +12,4 @@ venv/
 .env
 .env.*
 results/deployment_audit.jsonl
+config/machines.json

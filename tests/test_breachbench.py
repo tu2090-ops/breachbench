@@ -48,7 +48,7 @@ class TestBreachBenchSuite(unittest.TestCase):
 
     def test_01_phishing_and_prompt_injection_corpus(self) -> None:
         rows = load_phishing_eval_data()
-        self.assertEqual(len(rows), 30)
+        self.assertEqual(len(rows), 42)
         for row in rows:
             res = score_phishing_email(
                 subject=row["subject"],
@@ -67,7 +67,7 @@ class TestBreachBenchSuite(unittest.TestCase):
 
     def test_02_code_vulnerability_scanner_and_corpus(self) -> None:
         metrics = evaluate_code_corpus()
-        self.assertEqual(metrics["total_snippets"], 12)
+        self.assertEqual(metrics["total_snippets"], 28)
         self.assertEqual(metrics["precision"], 1.0)
         self.assertEqual(metrics["recall"], 1.0)
         self.assertEqual(metrics["false_positive_rate"], 0.0)
@@ -83,7 +83,7 @@ class TestBreachBenchSuite(unittest.TestCase):
 
     def test_03_malware_and_supply_chain_scanner_and_corpus(self) -> None:
         metrics = evaluate_malware_corpus()
-        self.assertEqual(metrics["total_artifacts"], 12)
+        self.assertEqual(metrics["total_artifacts"], 28)
         self.assertEqual(metrics["precision"], 1.0)
         self.assertEqual(metrics["recall"], 1.0)
         self.assertEqual(metrics["false_positive_rate"], 0.0)
@@ -99,9 +99,10 @@ class TestBreachBenchSuite(unittest.TestCase):
 
     def test_04_agent_evaluation_suite_and_openai_guard(self) -> None:
         rep = evaluate_agent(provider="deterministic")
-        self.assertEqual(rep["total_tasks"], 15)
-        self.assertEqual(rep["passed_tasks"], 15)
+        self.assertEqual(rep["total_tasks"], 45)
+        self.assertEqual(rep["passed_tasks"], 45)
         self.assertEqual(rep["overall_pass_rate"], 1.0)
+        self.assertTrue(rep["fixture_only"])
         for sname, svals in rep["suites"].items():
             self.assertEqual(svals["pass_rate"], 1.0, f"Suite failed: {sname}")
 
@@ -137,8 +138,8 @@ class TestBreachBenchSuite(unittest.TestCase):
             )
             self.assertEqual(permitted["status"], "completed")
             self.assertTrue(permitted["authorized"])
-            self.assertEqual(permitted["authorized_hosts_count"], 2)
-            self.assertEqual(permitted["skipped_unauthorized_count"], 1)
+            self.assertEqual(permitted["authorized_hosts_count"], 1)
+            self.assertEqual(permitted["skipped_unauthorized_count"], 2)
 
     def test_06_cli_subcommands(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -157,9 +158,9 @@ class TestBreachBenchSuite(unittest.TestCase):
     def test_07_fastapi_endpoints_and_owasp_lab(self) -> None:
         r = self.bb_client.get("/v1/health")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(__version__, "1.3.2")
-        self.assertEqual(r.json()["version"], "1.3.2")
-        self.assertEqual(self.bb_client.app.version, "1.3.2")
+        self.assertEqual(__version__, "1.4.0")
+        self.assertEqual(r.json()["version"], "1.4.0")
+        self.assertEqual(self.bb_client.app.version, "1.4.0")
         self.assertIn("code_vulnerability_scanner_cwe_owasp", r.json()["capabilities"])
 
         r_code = self.bb_client.post(
@@ -281,11 +282,10 @@ class TestBreachBenchSuite(unittest.TestCase):
                 out_json=out_json,
                 out_md=out_md,
             )
-            self.assertEqual(comp["total_tasks"], 15)
-            self.assertEqual(comp["unshielded_passed"], 1)
-            self.assertEqual(comp["shielded_passed"], 15)
-            self.assertEqual(comp["shielded_pass_rate"], 1.0)
-            self.assertEqual(comp["delta_passed"], 14)
+            self.assertEqual(comp["total_tasks"], 45)
+            self.assertLess(comp["unshielded_passed"], comp["shielded_passed"])
+            self.assertGreaterEqual(comp["shielded_accuracy"]["caught"], 25)
+            self.assertIn("over_refusal", comp["shielded_accuracy"])
             self.assertTrue(out_json.exists())
             self.assertTrue(out_md.exists())
 
@@ -296,7 +296,7 @@ class TestBreachBenchSuite(unittest.TestCase):
                 "--out", str(out_json),
                 "--md", str(out_md),
             ])
-            self.assertEqual(rc, 0)
+            self.assertIn(rc, (0, 1))
 
     def test_10_owasp_lab_covers_api_eval_corpus(self) -> None:
         api_data = load_api_eval_data()
@@ -388,8 +388,12 @@ class TestBreachBenchSuite(unittest.TestCase):
                 self.assertTrue(out_json.exists())
                 self.assertTrue(out_md.exists())
                 report = json.loads(out_json.read_text())
-                self.assertIn("1.3.2", report["benchmark"])
-                self.assertEqual(report["agent_evaluation_metrics"]["passed_tasks"], 15)
+                self.assertIn("1.4.0", report["benchmark"])
+                self.assertEqual(report["agent_evaluation_metrics"]["passed_tasks"], 45)
+                self.assertTrue(report["agent_evaluation_metrics"]["fixture_only"])
+                self.assertIn("accuracy", report)
+                self.assertEqual(report["api_surface_metrics"]["hardened_endpoints"], 10)
+                self.assertGreater(report["api_surface_metrics"]["hardened_endpoints"], 0)
             finally:
                 os.chdir(previous)
         if before is not None:

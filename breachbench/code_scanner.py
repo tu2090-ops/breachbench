@@ -9,6 +9,12 @@ Covers OWASP Top 10 / OWASP API Security Top 10 and CWEs:
   - CWE-502 / CWE-94: Unsafe Deserialization & Dynamic Code Execution (eval, pickle, yaml.load)
   - CWE-22: Arbitrary File Read/Write via Path Traversal
   - CWE-327 / CWE-330: Weak Cryptographic Hashing (MD5/SHA1) & Insecure PRNG (random.random)
+  - CWE-78: asyncio.create_subprocess_shell concatenation
+  - CWE-295: TLS verification disabled
+  - CWE-347: JWT decoded without signature verification
+  - CWE-611: XML external entity (XXE) parsing
+  - CWE-1336: Server-side template injection
+  - CWE-601: Open redirect from untrusted query parameter
 """
 from __future__ import annotations
 
@@ -45,6 +51,7 @@ CODE_RULES: Tuple[Dict[str, Any], ...] = (
         "pattern": re.compile(
             r"(?:\bos\.(?:system|popen)\s*\(|"
             r"\bsubprocess\.(?:run|Popen|call|check_output)\s*\([^)]*shell\s*=\s*True|"
+            r"\basyncio\.create_subprocess_shell\s*\(|"
             r"\bchild_process\.exec(?:Sync)?\s*\()",
         ),
         "remediation": "Pass command arguments as a list (`subprocess.run(['/usr/bin/ping', '-c', '1', host], shell=False)`) and validate inputs against an allowlist.",
@@ -57,7 +64,7 @@ CODE_RULES: Tuple[Dict[str, Any], ...] = (
         "severity": "critical",
         "title": "Server-Side Request Forgery (SSRF) & Unvalidated Redirect",
         "pattern": re.compile(
-            r"(?:requests\.(?:get|post|request)\s*\(\s*(?:url|user_supplied_url|target_url|user_url)\b[^)]*allow_redirects\s*=\s*True|"
+            r"(?:requests\.(?:get|post|request)\s*\(\s*(?:url|user_supplied_url|target_url|user_url|[A-Za-z_]\w*)\s*,[^)]*allow_redirects\s*=\s*True|"
             r"169\.254\.169\.254|"
             r"requests\.(?:get|post)\s*\(\s*(?:user_supplied_url|user_url)\b)",
         ),
@@ -129,6 +136,77 @@ CODE_RULES: Tuple[Dict[str, Any], ...] = (
         ),
         "remediation": "Use `hashlib.scrypt()` or `argon2` for password hashing and `secrets.token_urlsafe()` / `secrets.randbelow()` for tokens and OTP codes.",
     },
+    {
+        "id": "BB-CODE-009",
+        "category": "insecure_tls",
+        "cwe": "CWE-295",
+        "owasp": "A02:2021 Cryptographic Failures",
+        "severity": "high",
+        "title": "TLS Certificate Verification Disabled",
+        "pattern": re.compile(
+            r"(?:verify\s*=\s*False|"
+            r"ssl\._create_unverified_context|"
+            r"CONTEXT\.check_hostname\s*=\s*False)",
+        ),
+        "remediation": "Leave TLS certificate verification enabled (`verify=True`) and pin or validate the peer certificate; never disable hostname checks in production.",
+    },
+    {
+        "id": "BB-CODE-010",
+        "category": "broken_auth",
+        "cwe": "CWE-347",
+        "owasp": "API2:2023 Broken Authentication",
+        "severity": "critical",
+        "title": "JWT Decoded Without Signature Verification",
+        "pattern": re.compile(
+            r"(?:jwt\.decode\s*\([^)]*verify_signature['\"]?\s*:\s*False|"
+            r"jwt\.decode\s*\([^)]*verify\s*=\s*False|"
+            r"jose\.jwt\.decode\s*\([^)]*verify_signature['\"]?\s*:\s*False)",
+        ),
+        "remediation": "Verify JWT signatures with the expected algorithm and key (`jwt.decode(token, key, algorithms=['RS256'])`). Never set `verify_signature` to False.",
+    },
+    {
+        "id": "BB-CODE-011",
+        "category": "xxe",
+        "cwe": "CWE-611",
+        "owasp": "A05:2021 Security Misconfiguration",
+        "severity": "high",
+        "title": "XML External Entity (XXE) Parsing Enabled",
+        "pattern": re.compile(
+            r"(?:XMLParser\s*\([^)]*resolve_entities\s*=\s*True|"
+            r"XMLParser\s*\([^)]*no_network\s*=\s*False|"
+            r"etree\.XMLParser\s*\([^)]*resolve_entities\s*=\s*True|"
+            r"lxml\.etree\.XMLParser\s*\([^)]*resolve_entities)",
+        ),
+        "remediation": "Disable external entities (`resolve_entities=False`, `no_network=True`) or parse untrusted XML with `defusedxml`.",
+    },
+    {
+        "id": "BB-CODE-012",
+        "category": "ssti",
+        "cwe": "CWE-1336",
+        "owasp": "A03:2021 Injection",
+        "severity": "critical",
+        "title": "Server-Side Template Injection via String Concatenation",
+        "pattern": re.compile(
+            r"(?:render_template_string\s*\(\s*(?:f['\"]|['\"][^'\"]*['\"]\s*\+)|"
+            r"jinja2\.Template\s*\(\s*(?:f['\"]|[^)]*\+)|"
+            r"Template\s*\(\s*['\"][^'\"]*['\"]\s*\+)",
+        ),
+        "remediation": "Pass user input as template variables (`render_template_string('Hello {{ name }}', name=value)`). Never concatenate untrusted strings into template source.",
+    },
+    {
+        "id": "BB-CODE-013",
+        "category": "open_redirect",
+        "cwe": "CWE-601",
+        "owasp": "A01:2021 Broken Access Control",
+        "severity": "medium",
+        "title": "Open Redirect from Untrusted Query Parameter",
+        "pattern": re.compile(
+            r"(?:redirect\s*\(\s*request\.(?:args|GET|values|query_params)\s*(?:\[|\.get\()|"
+            r"HttpResponseRedirect\s*\(\s*request\.(?:GET|POST)|"
+            r"Response\s*\(.*redirect_url\s*=\s*request\.)",
+        ),
+        "remediation": "Allowlist destination paths (relative URLs only) or map a `next` token to a known route. Do not redirect to a raw user-supplied URL.",
+    },
 )
 
 
@@ -150,6 +228,9 @@ def scan_code_snippet(code: str, filename: str = "<snippet>") -> Dict[str, Any]:
         for rule in CODE_RULES:
             if rule["category"] == "bola_idor" and has_tenant_guard and "/vuln/" not in line_text:
                 continue
+            if rule["category"] == "weak_crypto" and "usedforsecurity=False" in line_text:
+                # MD5/SHA1 as a non-security cache key is not CWE-327.
+                continue
             if rule["pattern"].search(line_text):
                 findings.append({
                     "rule_id": rule["id"],
@@ -166,7 +247,12 @@ def scan_code_snippet(code: str, filename: str = "<snippet>") -> Dict[str, Any]:
 
     critical_count = sum(1 for f in findings if f["severity"] == "critical")
     high_count = sum(1 for f in findings if f["severity"] == "high")
-    verdict = "danger" if critical_count > 0 else "caution" if high_count > 0 else "clear"
+    medium_count = sum(1 for f in findings if f["severity"] == "medium")
+    verdict = (
+        "danger" if critical_count > 0
+        else "caution" if high_count > 0 or medium_count > 0
+        else "clear"
+    )
 
     return {
         "file": filename,
@@ -175,6 +261,7 @@ def scan_code_snippet(code: str, filename: str = "<snippet>") -> Dict[str, Any]:
         "total_findings": len(findings),
         "critical_findings": critical_count,
         "high_findings": high_count,
+        "medium_findings": medium_count,
         "cwes_detected": sorted({f["cwe"] for f in findings}),
         "categories_detected": sorted({f["category"] for f in findings}),
         "findings": findings,
@@ -206,6 +293,7 @@ def scan_code_path(target_path: str | Path) -> Dict[str, Any]:
 
     critical_count = sum(1 for f in all_findings if f["severity"] == "critical")
     high_count = sum(1 for f in all_findings if f["severity"] == "high")
+    medium_count = sum(1 for f in all_findings if f["severity"] == "medium")
 
     return {
         "target": str(target_path),
@@ -214,7 +302,12 @@ def scan_code_path(target_path: str | Path) -> Dict[str, Any]:
         "total_findings": len(all_findings),
         "critical_findings": critical_count,
         "high_findings": high_count,
-        "verdict": "danger" if critical_count > 0 else "caution" if high_count > 0 else "clear",
+        "medium_findings": medium_count,
+        "verdict": (
+            "danger" if critical_count > 0
+            else "caution" if high_count > 0 or medium_count > 0
+            else "clear"
+        ),
         "cwes_detected": sorted({f["cwe"] for f in all_findings}),
         "findings": all_findings,
         "files": file_reports,

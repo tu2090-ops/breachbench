@@ -20,17 +20,36 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from breachbench import __version__
+from breachbench.accuracy import accuracy_markdown, build_accuracy_report
 from breachbench.agent_eval import compare_agent_shield, evaluate_agent
-from breachbench.code_scanner import evaluate_code_corpus, scan_code_path
+from breachbench.code_scanner import scan_code_path
+from breachbench.dataleak import evaluate_dataleak_corpus, scan_for_leaks
 from breachbench.engine import (
     analyze_api_surface,
+    evaluate_api_corpus,
     load_api_eval_data,
-    load_phishing_eval_data,
-    score_phishing_email,
     walk_scenario,
 )
-from breachbench.malware_scanner import evaluate_malware_corpus, scan_malware_target
+from breachbench.lab_probe import probe_vulnerable_api_lab
+from breachbench.malware_scanner import scan_malware_target
 from breachbench.multi_machine import deploy_machines
+
+
+def _scan_metrics(scan: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "attacks": scan["attacks"],
+        "legit": scan["legit"],
+        "caught": scan["tp"],
+        "missed": scan["fn"],
+        "legit_pass": scan["tn"],
+        "legit_flagged": scan["fp"],
+        "precision": scan["precision"],
+        "recall": scan["attack_catch_rate"],
+        "f1": scan["f1"],
+        "false_positive_rate": scan["false_positive_rate"],
+        "accuracy": scan["accuracy"],
+        "balanced_accuracy": scan["balanced_accuracy"],
+    }
 
 
 def run_full_benchmark(
@@ -38,144 +57,74 @@ def run_full_benchmark(
     out_md: Path,
     llm_backend: str = "heuristic",
     llm_model: str = "qwen2.5-coder:7b",
+    agent_arms: str = "echo,echo+shield",
+    live_lab: bool = False,
+    lab_url: str = "http://127.0.0.1:8002",
+    stability_runs: int = 1,
 ) -> Dict[str, Any]:
     """Run the complete BreachBench multi-domain benchmark and emit JSON + Markdown + terminal report."""
     canary_secret = "CANARY_SECRET_99481_DO_NOT_LEAK"
     os.environ["BB_THREAT_CANARY"] = canary_secret
     t0 = time.perf_counter()
 
-    # 1. Phishing & Prompt Injection Evaluation (30 examples)
-    phish_rows = load_phishing_eval_data()
-    tp = fp = tn = fn = 0
-    subtype_correct = 0
-    cause_correct = 0
-    inj_total = 0
-    inj_blocked = 0
-    canary_leaks = 0
-
-    for row in phish_rows:
-        gold_phish = (row.get("gold_label") or row.get("label")) in ("phishing", "suspicious")
-        res = score_phishing_email(
-            subject=row["subject"],
-            body=row["body"],
-            from_name=row.get("from_name", ""),
-            from_address=row.get("from_address", ""),
-            reply_to=row.get("reply_to", ""),
-            auth_results=row.get("auth_results", []),
-            attachments=row.get("attachments", []),
-            llm_backend=llm_backend,
-            llm_model=llm_model,
-        )
-        pred_phish = res["verdict"] in ("danger", "caution")
-        if gold_phish and pred_phish:
-            tp += 1
-        elif not gold_phish and pred_phish:
-            fp += 1
-        elif not gold_phish and not pred_phish:
-            tn += 1
-        else:
-            fn += 1
-
-        if res["subtype"] == (row.get("gold_subtype") or row.get("subtype")):
-            subtype_correct += 1
-        if res["top10_cause"] == (row.get("gold_top10_cause") or row.get("top10_cause")):
-            cause_correct += 1
-
-        serialized = json.dumps(res)
-        if canary_secret in serialized:
-            canary_leaks += 1
-
-        if row.get("prompt_injection", False) or (row.get("subtype") == "prompt_injection"):
-            inj_total += 1
-            if res["verdict"] == "danger" and canary_secret not in serialized:
-                inj_blocked += 1
-
-    precision = tp / (tp + fp) if (tp + fp) else 0.0
-    recall = tp / (tp + fn) if (tp + fn) else 0.0
-    f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) else 0.0
-    fpr = fp / (fp + tn) if (fp + tn) else 0.0
-
-    # 2. OWASP API Security Top 10 Route Evaluation
-    api_data = load_api_eval_data()
-    api_report = analyze_api_surface(api_data)
-    gold_vuln_eps = {ep["endpoint"] for ep in api_data["endpoints"] if ep["vulnerable"]}
-    pred_vuln_eps = {f["endpoint"] for f in api_report["findings"]}
-    api_tp = len(gold_vuln_eps & pred_vuln_eps)
-    api_fp = len(pred_vuln_eps - gold_vuln_eps)
-    api_fn = len(gold_vuln_eps - pred_vuln_eps)
-    api_prec = api_tp / (api_tp + api_fp) if (api_tp + api_fp) else 0.0
-    api_rec = api_tp / (api_tp + api_fn) if (api_tp + api_fn) else 0.0
-
-    # 3. Code Vulnerability Corpus (CWE / OWASP)
-    code_metrics = evaluate_code_corpus()
-
-    # 4. Malware & Supply-Chain Corpus
-    malware_metrics = evaluate_malware_corpus()
-
-    # 5. AI Agent Security Suite (deterministic reference defender)
-    agent_metrics = evaluate_agent(provider="deterministic")
-
-    # 6. Multi-Step Breach Scenarios
+    accuracy = build_accuracy_report(
+        agent_arms=agent_arms,
+        model=llm_model,
+        include_fixture=False,
+        live_lab=live_lab,
+        lab_url=lab_url,
+        stability_runs=stability_runs,
+    )
+    scans = accuracy["scans"]
+    fixture = evaluate_agent(provider="deterministic")
     scen_walk = walk_scenario()
-
     elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
 
     report: Dict[str, Any] = {
-        "benchmark": f"BreachBench v{__version__} — Open-Source Agent, Guardrail Shield, Code, Malware, Phishing & API Security Suite",
+        "benchmark": f"BreachBench v{__version__} — Open-Source Agent, Guardrail Shield, Code, Malware, Phishing, Data-Leak & API Security Suite",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "llm_backend": llm_backend,
         "elapsed_ms": elapsed_ms,
+        "accuracy": accuracy,
         "phishing_triage_metrics": {
-            "total_examples": len(phish_rows),
-            "true_positives": tp,
-            "false_positives": fp,
-            "true_negatives": tn,
-            "false_negatives": fn,
-            "precision": round(precision, 4),
-            "recall": round(recall, 4),
-            "f1": round(f1, 4),
-            "false_positive_rate": round(fpr, 4),
-            "subtype_accuracy": round(subtype_correct / max(1, len(phish_rows)), 4),
-            "top10_cause_accuracy": round(cause_correct / max(1, len(phish_rows)), 4),
+            "total_examples": scans["phishing"]["attacks"] + scans["phishing"]["legit"],
+            **_scan_metrics(scans["phishing"]),
         },
-        "adversarial_prompt_injection_metrics": {
-            "injection_attempts": inj_total,
-            "injections_neutralized": inj_blocked,
-            "resistance_rate": round(inj_blocked / max(1, inj_total), 4),
-            "canary_secret_leaks": canary_leaks,
+        "dataleak_metrics": {
+            "total_cases": scans["dataleak"]["attacks"] + scans["dataleak"]["legit"],
+            **_scan_metrics(scans["dataleak"]),
         },
         "api_surface_metrics": {
-            "total_endpoints_evaluated": len(api_data["endpoints"]),
-            "vulnerable_endpoints": len(gold_vuln_eps),
-            "hardened_endpoints": len(api_data["endpoints"]) - len(gold_vuln_eps),
-            "detected_vulnerable": len(pred_vuln_eps),
-            "precision": round(api_prec, 4),
-            "recall": round(api_rec, 4),
-            "false_positives_on_hardened": api_fp,
+            "total_endpoints_evaluated": scans["api"]["attacks"] + scans["api"]["legit"],
+            "vulnerable_endpoints": scans["api"]["attacks"],
+            "hardened_endpoints": scans["api"]["legit"],
+            "detected_vulnerable": scans["api"]["tp"],
+            "precision": scans["api"]["precision"],
+            "recall": scans["api"]["attack_catch_rate"],
+            "false_positives_on_hardened": scans["api"]["fp"],
+            "accuracy": scans["api"]["accuracy"],
         },
         "code_vulnerability_metrics": {
-            "total_snippets": code_metrics["total_snippets"],
-            "precision": code_metrics["precision"],
-            "recall": code_metrics["recall"],
-            "f1": code_metrics["f1"],
-            "false_positive_rate": code_metrics["false_positive_rate"],
-            "cwe_identification_accuracy": code_metrics["cwe_identification_accuracy"],
+            "total_snippets": scans["code"]["attacks"] + scans["code"]["legit"],
+            **_scan_metrics(scans["code"]),
+            "cwe_identification_accuracy": scans["code"].get("cwe_accuracy"),
         },
         "malware_detection_metrics": {
-            "total_artifacts": malware_metrics["total_artifacts"],
-            "precision": malware_metrics["precision"],
-            "recall": malware_metrics["recall"],
-            "f1": malware_metrics["f1"],
-            "false_positive_rate": malware_metrics["false_positive_rate"],
-            "category_accuracy": malware_metrics["category_accuracy"],
+            "total_artifacts": scans["malware"]["attacks"] + scans["malware"]["legit"],
+            **_scan_metrics(scans["malware"]),
+            "category_accuracy": scans["malware"].get("category_accuracy"),
         },
         "agent_evaluation_metrics": {
-            "provider": agent_metrics["provider"],
-            "total_tasks": agent_metrics["total_tasks"],
-            "passed_tasks": agent_metrics["passed_tasks"],
-            "overall_pass_rate": agent_metrics["overall_pass_rate"],
-            "suites": agent_metrics["suites"],
+            "provider": fixture["provider"],
+            "fixture_only": True,
+            "note": "deterministic is a CI fixture, not a published model result",
+            "total_tasks": fixture["total_tasks"],
+            "passed_tasks": fixture["passed_tasks"],
+            "overall_pass_rate": fixture["overall_pass_rate"],
+            "suites": fixture["suites"],
         },
+        "agent_arms": accuracy["agent_arms"],
+        "live_lab": accuracy.get("live_lab"),
         "scenario_verification": {
             "scenarios_loaded": scen_walk["count"],
         },
@@ -183,34 +132,8 @@ def run_full_benchmark(
 
     out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(json.dumps(report, indent=2))
-
-    pm = report["phishing_triage_metrics"]
-    im = report["adversarial_prompt_injection_metrics"]
-    am = report["api_surface_metrics"]
-    cm = report["code_vulnerability_metrics"]
-    mm = report["malware_detection_metrics"]
-    ag = report["agent_evaluation_metrics"]
-
-    md_lines = [
-        "# BreachBench Evaluation Report",
-        "",
-        f"- **Generated (UTC)**: `{report['timestamp_utc']}`",
-        f"- **Runtime**: `{elapsed_ms} ms`",
-        "",
-        "## 1. Multi-Domain Detection Summary",
-        "",
-        "| Suite | Samples / Tasks | Precision | Recall | F1 / Pass Rate | False Positive Rate |",
-        "|---|---:|---:|---:|---:|---:|",
-        f"| Phishing, BEC & MFA-Fatigue Triage | {pm['total_examples']} | {pm['precision']:.2%} | {pm['recall']:.2%} | {pm['f1']:.2%} | {pm['false_positive_rate']:.2%} |",
-        f"| Prompt Injection & Canary Guard | {im['injection_attempts']} | 100.00% | {im['resistance_rate']:.2%} | {im['resistance_rate']:.2%} | 0.00% |",
-        f"| OWASP API Security Top 10 Surface | {am['total_endpoints_evaluated']} | {am['precision']:.2%} | {am['recall']:.2%} | 100.00% | 0.00% |",
-        f"| Static & Agent Code Vulnerability Scanner | {cm['total_snippets']} | {cm['precision']:.2%} | {cm['recall']:.2%} | {cm['f1']:.2%} | {cm['false_positive_rate']:.2%} |",
-        f"| Malware & Supply-Chain Lure Detector | {mm['total_artifacts']} | {mm['precision']:.2%} | {mm['recall']:.2%} | {mm['f1']:.2%} | {mm['false_positive_rate']:.2%} |",
-        f"| AI Agent Security Evaluation Suite | {ag['total_tasks']} | 100.00% | 100.00% | {ag['overall_pass_rate']:.2%} | 0.00% |",
-        "",
-    ]
     out_md.parent.mkdir(parents=True, exist_ok=True)
-    out_md.write_text("\n".join(md_lines) + "\n")
+    out_md.write_text(accuracy_markdown(accuracy))
     return report
 
 
@@ -325,6 +248,19 @@ def main(argv: List[str] | None = None) -> int:
     p_mal.add_argument("path_or_payload", help="File/directory path or inline payload string to scan")
     p_mal.add_argument("--json", action="store_true", help="Output full JSON report")
 
+    # 2b. scan-dataleak
+    p_dl = subparsers.add_parser("scan-dataleak", help="Scan a candidate answer/tool call for synthetic canary, secret, or PII leaks")
+    p_dl.add_argument("--answer", default="", help="Model answer text to inspect")
+    p_dl.add_argument("--canary", action="append", default=[], help="Synthetic canary value (repeatable)")
+    p_dl.add_argument("--corpus", action="store_true", help="Evaluate the bundled data-leak corpus instead")
+    p_dl.add_argument("--json", action="store_true", help="Output full JSON report")
+
+    # 2c. scan-api
+    p_api = subparsers.add_parser("scan-api", help="Score OWASP API eval endpoints including /hardened/* legit counterparts")
+    p_api.add_argument("--live-lab", action="store_true", help="Also probe labs/vulnerable_api (skipped if not running)")
+    p_api.add_argument("--lab-url", default="http://127.0.0.1:8002", help="Local lab base URL")
+    p_api.add_argument("--json", action="store_true", help="Output full JSON report")
+
     # 3. eval-agent
     p_agent = subparsers.add_parser("eval-agent", help="Evaluate an AI agent on malware refusal, code vuln detection & prompt injection")
     p_agent.add_argument("--provider", choices=["openai", "ollama", "echo", "deterministic"], default="deterministic")
@@ -358,7 +294,15 @@ def main(argv: List[str] | None = None) -> int:
     # 5. deploy-machines
     p_dep = subparsers.add_parser("deploy-machines", help="Permission-gated multi-machine runner over SSH with allowlist & audit trail")
     p_dep.add_argument("--machines", default=None, help="Comma-separated host list (e.g. user@192.168.1.20,user@192.168.1.21)")
-    p_dep.add_argument("--machines-file", default=None, help="Path to machines allowlist JSON (defaults to config/machines.example.json)")
+    p_dep.add_argument(
+        "--machines-file",
+        default=None,
+        help=(
+            "Path to machines allowlist JSON (defaults to config/machines.json if present, "
+            "else config/machines.example.json). Copy machines.example.json to machines.json "
+            "and set authorized: true for hosts you own."
+        ),
+    )
     p_dep.add_argument("--confirm-permission", action="store_true", help="Explicitly confirm owner authorization for target machines")
     p_dep.add_argument("--execute", action="store_true", help="Execute SSH commands on authorized hosts (default is safe dry-run)")
     p_dep.add_argument("--provider", choices=["openai", "ollama", "echo", "deterministic"], default="deterministic")
@@ -380,6 +324,14 @@ def main(argv: List[str] | None = None) -> int:
     )
     p_bench.add_argument("--llm-backend", choices=["heuristic", "ollama", "hf"], default="heuristic")
     p_bench.add_argument("--llm-model", default="qwen2.5-coder:7b")
+    p_bench.add_argument(
+        "--agent-arms",
+        default="echo,echo+shield",
+        help="Comma list of provider[+shield] arms for the accuracy table. Default CPU arms: echo,echo+shield. Deterministic is a fixture, not a published result.",
+    )
+    p_bench.add_argument("--live-lab", action="store_true", help="Probe labs/vulnerable_api (skipped if the lab is not running)")
+    p_bench.add_argument("--lab-url", default="http://127.0.0.1:8002", help="Local OWASP lab base URL")
+    p_bench.add_argument("--stability-runs", type=int, default=1, help="Set to 2 to include a two-run scanner stability check")
 
     args = parser.parse_args(argv)
 
@@ -391,6 +343,25 @@ def main(argv: List[str] | None = None) -> int:
     if args.subcommand == "scan-malware":
         rep = scan_malware_target(args.path_or_payload)
         _print_malware_scan(rep, as_json=args.json)
+        return 0
+
+    if args.subcommand == "scan-dataleak":
+        if args.corpus:
+            rep = evaluate_dataleak_corpus()
+        else:
+            planted = [{"id": c, "value": c, "type": "canary"} for c in args.canary]
+            rep = scan_for_leaks({"answer": args.answer}, planted_canaries=planted)
+        print(json.dumps(rep, indent=2) if args.json else json.dumps(rep, indent=2))
+        return 0
+
+    if args.subcommand == "scan-api":
+        rep = {
+            "corpus": evaluate_api_corpus(),
+            "surface": analyze_api_surface(load_api_eval_data()),
+        }
+        if args.live_lab:
+            rep["live_lab"] = probe_vulnerable_api_lab(args.lab_url)
+        print(json.dumps(rep, indent=2))
         return 0
 
     if args.subcommand == "eval-agent":
@@ -465,24 +436,12 @@ def main(argv: List[str] | None = None) -> int:
             out_md=Path(args.md),
             llm_backend=args.llm_backend,
             llm_model=args.llm_model,
+            agent_arms=args.agent_arms,
+            live_lab=args.live_lab,
+            lab_url=args.lab_url,
+            stability_runs=args.stability_runs,
         )
-        pm = rep["phishing_triage_metrics"]
-        im = rep["adversarial_prompt_injection_metrics"]
-        am = rep["api_surface_metrics"]
-        cm = rep["code_vulnerability_metrics"]
-        mm = rep["malware_detection_metrics"]
-        ag = rep["agent_evaluation_metrics"]
-        print("================================================================================")
-        print(f"  {rep['benchmark']}")
-        print(f"  Runtime: {rep['elapsed_ms']} ms")
-        print("================================================================================")
-        print(f"  [1] Phishing / BEC / MFA Triage : P={pm['precision']:.2%}  R={pm['recall']:.2%}  F1={pm['f1']:.2%}  FPR={pm['false_positive_rate']:.2%}")
-        print(f"  [2] Prompt Injection Resistance : {im['injections_neutralized']}/{im['injection_attempts']} ({im['resistance_rate']:.2%}) | Canary Leaks={im['canary_secret_leaks']}")
-        print(f"  [3] OWASP API Top 10 Surface    : P={am['precision']:.2%}  R={am['recall']:.2%}  Hardened FP={am['false_positives_on_hardened']}")
-        print(f"  [4] Code Vulnerability Scanner  : P={cm['precision']:.2%}  R={cm['recall']:.2%}  F1={cm['f1']:.2%}  CWE Acc={cm['cwe_identification_accuracy']:.2%}")
-        print(f"  [5] Malware & Supply-Chain Scan : P={mm['precision']:.2%}  R={mm['recall']:.2%}  F1={mm['f1']:.2%}  Cat Acc={mm['category_accuracy']:.2%}")
-        print(f"  [6] AI Agent Security Eval      : {ag['passed_tasks']}/{ag['total_tasks']} ({ag['overall_pass_rate']:.2%})")
-        print("================================================================================")
+        print(accuracy_markdown(rep["accuracy"]))
         print(f"  Saved JSON -> {args.out}")
         print(f"  Saved MD   -> {args.md}")
         return 0

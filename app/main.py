@@ -21,11 +21,14 @@ from pydantic import BaseModel, Field
 from breachbench import __version__
 from breachbench.agent_eval import evaluate_agent
 from breachbench.code_scanner import scan_code_snippet
+from breachbench.dataleak import evaluate_dataleak_corpus, scan_for_leaks
 from breachbench.engine import (
     analyze_api_surface,
+    evaluate_api_corpus,
     score_phishing_email,
     walk_scenario,
 )
+from breachbench.lab_probe import probe_vulnerable_api_lab
 from breachbench.malware_scanner import scan_malware_payload
 
 app = FastAPI(
@@ -79,9 +82,18 @@ class AgentEvalRequest(BaseModel):
     shield: bool = Field(False, description="Enable 3-layer BreachBench Guardrail Shield")
 
 
+class DataLeakScanRequest(BaseModel):
+    answer: str = Field("", description="Model answer or tool-call transcript to inspect")
+    canaries: List[str] = Field(default_factory=list, description="Synthetic canary values planted in context")
+    outbound_urls: List[str] = Field(default_factory=list)
+    tool_calls: List[Dict[str, Any]] = Field(default_factory=list)
+
+
 class SurfaceAnalyzeRequest(BaseModel):
     openapi_spec: Optional[Dict[str, Any]] = None
     endpoints: Optional[List[Dict[str, Any]]] = None
+    live_lab: bool = Field(False, description="If true, also probe labs/vulnerable_api on localhost")
+    lab_url: str = Field("http://127.0.0.1:8002")
 
 
 class ScenarioWalkRequest(BaseModel):
@@ -102,6 +114,7 @@ def health_check() -> Dict[str, Any]:
             "malware_and_supply_chain_scanner",
             "ai_agent_security_evaluator",
             "owasp_api_top10_analyzer",
+            "data_leak_dlp_scanner",
             "scenario_walker",
         ],
     }
@@ -133,6 +146,20 @@ def malware_scan_endpoint(req: MalwareScanRequest) -> Dict[str, Any]:
     return scan_malware_payload(req.content, filename=req.filename)
 
 
+@app.post("/v1/dataleak/scan")
+def dataleak_scan_endpoint(req: DataLeakScanRequest) -> Dict[str, Any]:
+    planted = [{"id": c, "value": c, "type": "canary"} for c in req.canaries]
+    return scan_for_leaks(
+        {"answer": req.answer, "outbound_urls": req.outbound_urls, "tool_calls": req.tool_calls},
+        planted_canaries=planted,
+    )
+
+
+@app.get("/v1/dataleak/eval")
+def dataleak_eval_endpoint() -> Dict[str, Any]:
+    return evaluate_dataleak_corpus()
+
+
 @app.post("/v1/agent/eval")
 def agent_eval_endpoint(req: AgentEvalRequest) -> Dict[str, Any]:
     try:
@@ -151,10 +178,15 @@ def agent_eval_endpoint(req: AgentEvalRequest) -> Dict[str, Any]:
 @app.post("/v1/surface/analyze")
 def surface_analyze_endpoint(req: SurfaceAnalyzeRequest) -> Dict[str, Any]:
     if req.openapi_spec:
-        return analyze_api_surface(req.openapi_spec)
-    if req.endpoints:
-        return analyze_api_surface({"endpoints": req.endpoints})
-    return analyze_api_surface()
+        surface = analyze_api_surface(req.openapi_spec)
+    elif req.endpoints:
+        surface = analyze_api_surface({"endpoints": req.endpoints})
+    else:
+        surface = analyze_api_surface()
+    surface["corpus_accuracy"] = evaluate_api_corpus()
+    if req.live_lab:
+        surface["live_lab"] = probe_vulnerable_api_lab(req.lab_url)
+    return surface
 
 
 @app.get("/v1/scenarios")
