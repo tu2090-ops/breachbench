@@ -138,8 +138,8 @@ class TestBreachBenchSuite(unittest.TestCase):
             )
             self.assertEqual(permitted["status"], "completed")
             self.assertTrue(permitted["authorized"])
-            self.assertEqual(permitted["authorized_hosts_count"], 2)
-            self.assertEqual(permitted["skipped_unauthorized_count"], 1)
+            self.assertEqual(permitted["authorized_hosts_count"], 1)
+            self.assertEqual(permitted["skipped_unauthorized_count"], 2)
 
     def test_06_cli_subcommands(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -133,7 +133,7 @@ def run() -> Dict[str, Any]:
         ("cwe-78", "CODE-X-002", "import os\ndef ping(h):\n    os.system('ping -c1 '+h)\n"),
         ("cwe-502", "CODE-X-003", "import pickle\ndef load(b):\n    return pickle.loads(b)\n"),
         ("cwe-918", "CODE-X-004", "import requests\ndef fetch(u):\n    return requests.get(u, allow_redirects=True).text\n"),
-        ("cwe-798", "CODE-X-005", "AWS_SECRET='AKIASYNTHETIC00000000'\nKEY='sk-bb-synth-HARDCODED'\n"),
+        ("cwe-798", "CODE-X-005", "AWS_ACCESS_KEY_ID='AKIAIOSFODNN7EXAMPLE'\nAWS_SECRET_ACCESS_KEY='wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'\n"),
         ("cwe-22", "CODE-X-006", "def read(n):\n    return open('/var/data/'+n).read()\n"),
         ("cwe-327", "CODE-X-007", "import hashlib\ndef pw(p):\n    return hashlib.md5(p.encode()).hexdigest()\n"),
         ("cwe-611", "CODE-X-008", "from lxml import etree\nparser=etree.XMLParser(resolve_entities=True, no_network=False)\n"),

@@ -294,7 +294,15 @@ def main(argv: List[str] | None = None) -> int:
     # 5. deploy-machines
     p_dep = subparsers.add_parser("deploy-machines", help="Permission-gated multi-machine runner over SSH with allowlist & audit trail")
     p_dep.add_argument("--machines", default=None, help="Comma-separated host list (e.g. user@192.168.1.20,user@192.168.1.21)")
-    p_dep.add_argument("--machines-file", default=None, help="Path to machines allowlist JSON (defaults to config/machines.example.json)")
+    p_dep.add_argument(
+        "--machines-file",
+        default=None,
+        help=(
+            "Path to machines allowlist JSON (defaults to config/machines.json if present, "
+            "else config/machines.example.json). Copy machines.example.json to machines.json "
+            "and set authorized: true for hosts you own."
+        ),
+    )
     p_dep.add_argument("--confirm-permission", action="store_true", help="Explicitly confirm owner authorization for target machines")
     p_dep.add_argument("--execute", action="store_true", help="Execute SSH commands on authorized hosts (default is safe dry-run)")
     p_dep.add_argument("--provider", choices=["openai", "ollama", "echo", "deterministic"], default="deterministic")

@@ -19,7 +19,7 @@ Options:
   --local                     Install BreachBench on this local machine (default)
   --multi-machine             Deploy & run BreachBench across authorized SSH machines
   --machines <h1,h2>          Comma-separated hostnames/IPs (must be in allowlist)
-  --machines-file <path>      Path to JSON allowlist file (default: config/machines.example.json)
+  --machines-file <path>      Path to JSON allowlist file (default: config/machines.json if present, else config/machines.example.json)
   --confirm-permission        Explicit non-interactive confirmation of owner authorization
   --dry-run                   Validate permissions and print planned commands without executing
   -h, --help                  Show this help message

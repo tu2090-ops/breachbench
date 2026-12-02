@@ -32,7 +32,7 @@ breachbench benchmark --out /tmp/bb-report.json --md /tmp/bb-report.md
 breachbench compare-shield --provider echo --model echo-weak-stub-v1
 ```
 
-Do not commit regenerated files under `results/` unless you intentionally updated a published snapshot.
+Do not commit regenerated files under `results/` unless you intentionally updated a published snapshot. Do not commit `config/machines.json`: copy `config/machines.example.json` to `config/machines.json` locally and set `authorized: true` only for hosts you own. The example file keeps non-localhost hosts (`192.168.1.50`, `192.168.1.99`) unauthorized.
 
 ## Adding a test case or suite
 

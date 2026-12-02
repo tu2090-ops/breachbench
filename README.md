@@ -451,7 +451,7 @@ Every `/vuln/*` path in `data/api_eval.json` is implemented, including `/hardene
 
 ## Multi-machine runner
 
-`breachbench deploy-machines` never SSHes until you pass `--confirm-permission` (or type `YES_I_HAVE_AUTHORIZATION` at an interactive prompt) **and** the host has `"authorized": true` in the allowlist. Default allowlist: `config/machines.example.json`. Every attempt is appended to `results/deployment_audit.jsonl` (gitignored).
+`breachbench deploy-machines` never SSHes until you pass `--confirm-permission` (or type `YES_I_HAVE_AUTHORIZATION` at an interactive prompt) **and** the host has `"authorized": true` in the allowlist. Default allowlist: `config/machines.json` if you created one, otherwise `config/machines.example.json` (gitignored local file; the example ships with `"authorized": true` only for `127.0.0.1`). Every attempt is appended to `results/deployment_audit.jsonl` (gitignored).
 
 | Flag | Description |
 |---|---|
@@ -471,7 +471,7 @@ breachbench deploy-machines \
   --no-interactive
 ```
 
-Copy the example file, set `"authorized": true` only on hosts you own or have written permission to test, then add `--execute` if you intend to run over SSH. See [ETHICS.md](ETHICS.md).
+Copy `config/machines.example.json` to `config/machines.json` and set `"authorized": true` only on hosts you own or have written permission to test, then add `--execute` if you intend to run over SSH. Do not commit `machines.json`. See [ETHICS.md](ETHICS.md).
 
 `./install.sh --local --confirm-permission` runs `python3 -m pip install -e .` on this machine. Dry-run both modes without changing hosts:
 

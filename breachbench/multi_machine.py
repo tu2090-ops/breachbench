@@ -14,10 +14,34 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_MACHINES_FILE = ROOT_DIR / "config" / "machines.example.json"
+LOCAL_MACHINES_FILE = ROOT_DIR / "config" / "machines.json"
+EXAMPLE_MACHINES_FILE = ROOT_DIR / "config" / "machines.example.json"
+DEFAULT_MACHINES_FILE = EXAMPLE_MACHINES_FILE
 DEFAULT_AUDIT_LOG = ROOT_DIR / "results" / "deployment_audit.jsonl"
 
 AUTHORIZATION_PHRASE = "YES_I_HAVE_AUTHORIZATION"
+MACHINES_COPY_HINT = (
+    "Copy config/machines.example.json to config/machines.json and set "
+    "authorized: true for hosts you own."
+)
+
+
+def resolve_machines_manifest_path(machines_file: Optional[str | Path] = None) -> Path:
+    """Prefer a local machines.json; otherwise use the shipped example allowlist."""
+    if machines_file:
+        manifest_path = Path(machines_file)
+        if not manifest_path.exists():
+            raise FileNotFoundError(
+                f"Machines manifest not found: {manifest_path}. {MACHINES_COPY_HINT}"
+            )
+        return manifest_path
+    if LOCAL_MACHINES_FILE.exists():
+        return LOCAL_MACHINES_FILE
+    if EXAMPLE_MACHINES_FILE.exists():
+        return EXAMPLE_MACHINES_FILE
+    raise FileNotFoundError(
+        f"Machines manifest not found: {EXAMPLE_MACHINES_FILE}. {MACHINES_COPY_HINT}"
+    )
 
 
 def load_machines_manifest(
@@ -40,9 +64,7 @@ def load_machines_manifest(
             for idx, h in enumerate(hosts)
         ]
 
-    manifest_path = Path(machines_file) if machines_file else DEFAULT_MACHINES_FILE
-    if not manifest_path.exists():
-        raise FileNotFoundError(f"Machines manifest not found: {manifest_path}")
+    manifest_path = resolve_machines_manifest_path(machines_file)
     data = json.loads(manifest_path.read_text())
     return list(data.get("machines", []))
 

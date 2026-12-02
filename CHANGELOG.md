@@ -19,6 +19,7 @@ All notable changes to **BreachBench** are documented in this file.
 - Malware scanner: cron persistence, browser cookie DB exfil, setup.py / pyproject build-backend network hooks, double-extension lures.
 - `--provider deterministic` is labeled as a **test fixture**, not a published model result. Default benchmark agent arms are `echo` and `echo+shield`.
 - Version bump to 1.4.0.
+- Stop tracking `config/machines.json` (gitignored local allowlist). The shipped `config/machines.example.json` sets `authorized: false` on every non-localhost host; copy it to `machines.json` and enable only hosts you own. Public holdout CWE-798 probe uses the AWS documentation example access key and secret.
 
 ## [1.3.2] - 2026-11-13
 
